@@ -1,5 +1,5 @@
 /* =====================================================================
-   aristidesbp_caixa + Agente de IA — mod_entregas.js
+   aristidesbp_caixa — mod_entregas.js
    Módulo: Controle de Entregas e Recebimentos (pendente -> entregue -> concluído)
    Registro no roteador: window.ERP_MODULOS.ent
    Padrão: Plug & Play (IIFE) + Zero Trust

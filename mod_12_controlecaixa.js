@@ -1,5 +1,5 @@
 /* =====================================================================
-   aristidesbp_caixa + Agente de IA — mod_12_controlecaixa.js
+   aristidesbp_caixa — mod_12_controlecaixa.js
    Módulo: Controle de Caixa (entradas/saídas diretas + previsão)
    Registro no roteador: window.ERP_MODULOS.caixa
    Padrão: Plug & Play (IIFE) + Zero Trust

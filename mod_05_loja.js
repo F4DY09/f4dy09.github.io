@@ -1,5 +1,5 @@
 /* =====================================================================
-   aristidesbp_caixa + Agente de IA — mod_loja.js
+   aristidesbp_caixa — mod_loja.js
    Módulo: Dados da Loja (Identidade, Contatos, Pix, Fiscal, Banner e Logo)
    Registro no roteador: window.ERP_MODULOS.cfg
    Padrão: Plug & Play (IIFE) + Zero Trust

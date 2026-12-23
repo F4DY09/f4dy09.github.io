@@ -1,6 +1,6 @@
 # aristidesbp_caixa
 
-> Documentação do projeto · versão `v2312261138` · nome anterior: ERP_ABP (o projeto no Supabase ainda usa esse nome)
+> Documentação do projeto · versão `v2312261211` · nome anterior: ERP_ABP (o projeto no Supabase ainda usa esse nome)
 
 O **aristidesbp_caixa** é um sistema de gestão para comércio em geral (lojas, lanchonetes, prestadores de serviço) que roda direto no navegador do celular, tablet ou computador. Ele funciona **sem internet**, pode ser instalado como aplicativo (PWA) e guarda os dados no próprio aparelho, protegidos por senha.
 
@@ -78,8 +78,8 @@ Arquivos do sistema e do projeto. O antigo `mod_04_console.js` (console de desen
 | `index.html` | Casca do sistema: estilos, tela de bloqueio, barra inferior e menu. |
 | `nucleo.js` | Núcleo: login, criptografia, banco local, estoque, menu e roteador. |
 | `mod_01_avisos.js` | Tela de avisos (backup, sincronização, responsabilidade, contato). |
-| `mod_02_configs.js` | Configurações, senha, backup local e na nuvem, mesclagem e assistente do atendente virtual no Supabase. |
-| `mod_03_agente.js` | Agente de IA: conexões, chat, Fontes/Skills, anexos, áudio, voz e conversas salvas. |
+| `mod_02_configs.js` | Grátis: configurações, senha, backup, restauração e apagar banco. |
+| `mod_03_agente.js` | **Pago:** agente de IA e, na segunda parte do arquivo, Supabase, backup na nuvem e atendente do catálogo. |
 | `mod_05_loja.js` | Dados da loja: identidade, contato, Pix, dados fiscais, banner e logo. |
 | `mod_06_produtos.js` | Produtos, opções, leitor de código, NF-e de compra e gerador simples de catálogo. |
 | `mod_07_pdv.js` | Venda de balcão, validação de pedidos do WhatsApp, peso e sangria. |
@@ -202,10 +202,10 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 
 | Função | Para que serve |
 |---|---|
-| `salvarConfigsGerais` | Salva Mercado Pago, tema, console e Supabase. |
+| `salvarConfigsGerais` | Salva Mercado Pago, tema e console. |
 | `alterarSenhaLocal` | Tela de troca de senha; usa `trocarSenhaSegura`. |
 | `apagarBancoLocal` | Oferece backup e apaga o banco. |
-| `montarBackup` | Monta o backup, sem senha e sem chaves de IA. |
+| `montarBackup` | Monta o backup, sem a senha. |
 | `exportarBackup` 🌐 | Baixa o backup em JSON. |
 | `anexoValido` | Aceita só anexo de imagem ou PDF. |
 | `limparFin` / `limparItens` / `limparCatalogo` / `limparRemovidos` | Conferem cada registro do backup antes de importar. |
@@ -214,52 +214,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | `mesclarBackupTexto` | Mescla o backup com os dados atuais. |
 | `mesclarBackupArquivo` | Lê o arquivo escolhido e mescla. |
 | `baixarExemploUnificado` 🌐 | Baixa dados de exemplo. |
-| `sbBase` / `sbHead` / `sbFetch` | Endereço, cabeçalhos e chamadas ao Supabase. |
-| `nuvemLogin` | Entra no Supabase. |
-| `gz` / `gunz` | Compacta e descompacta. |
-| `chaveArq` | Deriva a chave do backup na nuvem. |
-| `cifrarArq` / `decifrarArq` | Cifra e decifra o arquivo CBK1. |
-| `senhaBkp` | Valida a senha do backup. |
-| `nuvemEnviar` / `nuvemListar` / `nuvemMesclar` | Envia, lista e mescla backups na nuvem. |
-| `tipoConexao` | Tipo da conexão de IA. |
-| `agCarregarHub` | Lê as conexões de IA salvas. |
-| `copiarTextoSeguro` | Copia com alternativa para navegador antigo. |
-| `agRefDeUrl` / `agLinkSupabase` | Extrai o projeto da URL e monta o link do painel. |
-| `agSb` / `agHeaders` | Junta URL e chave; monta cabeçalhos. |
-| `agNovoTokenTexto` / `agGarantirToken` / `agNovoToken` | Gera, garante e troca o token de sincronização. |
-| `agSqlTexto` / `agBaixarSql` / `agCopiarSql` | Monta, baixa e copia o SQL v4. |
-| `agConexoesValidas` / `agConexaoAtual` | Conexões aceitas e a escolhida. |
-| `agPreencherConexoes` / `agEscolherConexao` | Preenche a lista e aplica a escolha. |
-| `agCopiarNomeSecret` / `agCopiarSomenteChave` / `agCopiarComandoChave` | Copia nome do segredo, chave ou comandos. |
-| `agOpcoesParaTexto` | Converte opções do produto em texto. |
-| `agSalvarConfig` | Salva o atendente e a agenda. |
-| `agSincronizarCatalogo` | Envia produtos, serviços e agenda ao Supabase. |
-| `agAtivarESincronizarERetestar` | Liga, envia e testa de novo. |
-| `agAplicarModeloRecomendado` | Usa o modelo recomendado. |
-| `agIrParaCredenciaisSb` | Rola até os campos do Supabase. |
-| `agDetalheHttp` / `agBtnEstilo` | Detalhe do erro HTTP e estilo dos botões. |
-| `agTestarSupabase` (`add`) | Diagnóstico de 6 passos. |
-| `agGerarConfigPublica` | Gera o código para outro site. |
-| `copiarTexto` / `copiarTpl` / `baixarTpl` | Copia campo; copia ou baixa modelo. |
-| `obterTplAtualizado` | Devolve o modelo pedido. |
-| `agPreencherTela` | Preenche a tela com o que está salvo. |
-| `AG_ACOES` / `agLigarEventos` | Mapa de ações e clique dos botões. |
-| `agCartaoHtml` | HTML do cartão do atendente. |
 | `ERP_MODULOS.configs.desenhar` | Desenha a tela de configurações. |
-
-**Código guardado como modelo dentro do arquivo** (roda fora do app)
-
-| Função | Para que serve |
-|---|---|
-| Edge Function: `json`, `lerJson` | Responde JSON; extrai JSON do texto da IA. |
-| Edge Function: `chamarIA` | Chama Gemini ou provedor compatível. |
-| Edge Function: `formatarLojaInfo` | Transforma dados da loja em texto. |
-| Edge Function: `Deno.serve` | Atende o chat, o ping e o teste. |
-| `chat.js`: `hdr`, `sessao` | Cabeçalhos e id da conversa. |
-| `chat.js`: `carregarCatalogo` | Busca o catálogo público. |
-| `chat.js`: `hashPedido` (`c`) | Código de conferência do pedido. |
-| `chat.js`: `bolha`, `enviar` | Mostra balão e envia mensagem. |
-| `chat.js`: `montarMensagemWhatsApp`, `montarSolicitacaoWhatsApp`, `botaoWhats` | Monta textos e botão do WhatsApp. |
 
 ### 5.4 `mod_03_agente.js`
 
@@ -399,6 +354,56 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | `iaEditarConexao` / `iaCancelarEdicao` / `iaUrlLiberada` | Editam uma conexão; conferem se o endereço é permitido. |
 | `agenteAoBloquear` 🌐 | Ao bloquear, para voz e microfone e limpa a memória. |
 | `ERP_MODULOS.agente.desenhar` (`preencherPadrao`) | Desenha a tela; preenche o provedor. |
+
+#### Parte 2: Supabase
+
+| Função | Para que serve |
+|---|---|
+| `sbBase` / `sbHead` / `sbFetch` | Endereço, cabeçalhos e chamadas ao Supabase. |
+| `nuvemLogin` | Entra no Supabase. |
+| `gz` / `gunz` | Compacta e descompacta. |
+| `chaveArq` | Deriva a chave do backup na nuvem. |
+| `cifrarArq` / `decifrarArq` | Cifra e decifra o arquivo CBK1. |
+| `senhaBkp` | Valida a senha do backup. |
+| `nuvemEnviar` / `nuvemListar` / `nuvemMesclar` | Envia, lista e mescla backups na nuvem. |
+| `tipoConexao` | Tipo da conexão de IA. |
+| `agCarregarHub` | Lê as conexões de IA salvas. |
+| `copiarTextoSeguro` | Copia com alternativa para navegador antigo. |
+| `agRefDeUrl` / `agLinkSupabase` | Extrai o projeto da URL e monta o link do painel. |
+| `agSb` / `agHeaders` | Junta URL e chave; monta cabeçalhos. |
+| `agNovoTokenTexto` / `agGarantirToken` / `agNovoToken` | Gera, garante e troca o token de sincronização. |
+| `agSqlTexto` / `agBaixarSql` / `agCopiarSql` | Monta, baixa e copia o SQL v4. |
+| `agConexoesValidas` / `agConexaoAtual` | Conexões aceitas e a escolhida. |
+| `agPreencherConexoes` / `agEscolherConexao` | Preenche a lista e aplica a escolha. |
+| `agCopiarNomeSecret` / `agCopiarSomenteChave` / `agCopiarComandoChave` | Copia nome do segredo, chave ou comandos. |
+| `agOpcoesParaTexto` | Converte opções do produto em texto. |
+| `agSalvarConfig` | Salva o atendente e a agenda. |
+| `agSincronizarCatalogo` | Envia produtos, serviços e agenda ao Supabase. |
+| `agAtivarESincronizarERetestar` | Liga, envia e testa de novo. |
+| `agAplicarModeloRecomendado` | Usa o modelo recomendado. |
+| `agIrParaCredenciaisSb` | Rola até os campos do Supabase. |
+| `agDetalheHttp` / `agBtnEstilo` | Detalhe do erro HTTP e estilo dos botões. |
+| `agTestarSupabase` (`add`) | Diagnóstico de 6 passos. |
+| `agGerarConfigPublica` | Gera o código para outro site. |
+| `copiarTexto` / `copiarTpl` / `baixarTpl` | Copia campo; copia ou baixa modelo. |
+| `obterTplAtualizado` | Devolve o modelo pedido. |
+| `agPreencherTela` | Preenche a tela com o que está salvo. |
+| `AG_ACOES` / `agLigarEventos` | Mapa de ações e clique dos botões. |
+| `agCartaoHtml` | HTML do cartão do atendente. |
+
+**Código guardado como modelo dentro do arquivo** (roda fora do app)
+
+| Função | Para que serve |
+|---|---|
+| Edge Function: `json`, `lerJson` | Responde JSON; extrai JSON do texto da IA. |
+| Edge Function: `chamarIA` | Chama Gemini ou provedor compatível. |
+| Edge Function: `formatarLojaInfo` | Transforma dados da loja em texto. |
+| Edge Function: `Deno.serve` | Atende o chat, o ping e o teste. |
+| `chat.js`: `hdr`, `sessao` | Cabeçalhos e id da conversa. |
+| `chat.js`: `carregarCatalogo` | Busca o catálogo público. |
+| `chat.js`: `hashPedido` (`c`) | Código de conferência do pedido. |
+| `chat.js`: `bolha`, `enviar` | Mostra balão e envia mensagem. |
+| `chat.js`: `montarMensagemWhatsApp`, `montarSolicitacaoWhatsApp`, `botaoWhats` | Monta textos e botão do WhatsApp. |
 
 ### 5.5 `mod_05_loja.js`
 

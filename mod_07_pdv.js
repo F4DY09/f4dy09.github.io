@@ -1,5 +1,5 @@
 /* =====================================================================
-   aristidesbp_caixa + Agente de IA — mod_pdv.js
+   aristidesbp_caixa — mod_pdv.js
    Módulo: PDV de Balcão, Validador de Pedidos (WhatsApp), Peso e Sangria
    Registro no roteador: window.ERP_MODULOS.pdv
    Padrão: Plug & Play (IIFE) + Zero Trust

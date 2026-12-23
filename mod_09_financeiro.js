@@ -1,5 +1,5 @@
 /* =====================================================================
-   aristidesbp_caixa + Agente de IA — mod_financeiro.js
+   aristidesbp_caixa — mod_financeiro.js
    Módulo: Turnos de Caixa, Resumo por Período, Cupom e Exportação XML NF-e
    Registro no roteador: window.ERP_MODULOS.fin
    Padrão: Plug & Play (IIFE) + Zero Trust

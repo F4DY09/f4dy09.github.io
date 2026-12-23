@@ -1,7 +1,7 @@
 {
-  "name": "aristidesbp_caixa + Agente de IA",
+  "name": "aristidesbp_caixa",
   "short_name": "aristidesbp_caixa",
-  "description": "Painel offline do aristidesbp_caixa com Agente de IA",
+  "description": "Sistema de gestão que funciona sem internet",
   "start_url": "./index.html",
   "scope": "./",
   "id": "./index.html",

@@ -1,5 +1,5 @@
 /* =====================================================================
-   aristidesbp_caixa + Agente de IA — mod_13_dashboard.js
+   aristidesbp_caixa — mod_13_dashboard.js
    Módulo: Painel (tela inicial) — contas e produtos vencendo, saldo do
    mês, turno aberto.
    Registro no roteador: window.ERP_MODULOS.dashboard

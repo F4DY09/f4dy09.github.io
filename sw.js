@@ -1,5 +1,5 @@
 /* Service Worker aristidesbp_caixa — só guarda arquivos do próprio app (mesma origem). Nunca toca em APIs/Supabase/IA e nunca guarda dados do usuário (ficam no IndexedDB cifrado). */
-const VERSAO = "aristidesbp-caixa-v2312261138"; /* mude a cada publicação */
+const VERSAO = "aristidesbp-caixa-v2312261211"; /* mude a cada publicação */
 const ARQUIVOS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-512-maskable.png", "./logo.png",
   "./nucleo.js", "./sandbox_ia.html", "./mod_01_avisos.js", "./mod_02_configs.js", "./mod_03_agente.js", "./mod_05_loja.js", "./mod_06_produtos.js",
   "./mod_07_pdv.js", "./mod_08_entregas.js", "./mod_09_financeiro.js", "./mod_10_clientes.js", "./mod_11_gerador.js",

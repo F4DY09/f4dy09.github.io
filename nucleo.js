@@ -632,6 +632,7 @@ function mostrarAba(nome) {
         b.classList.toggle("bg-adminRed", k === nome); b.classList.toggle("text-white", k === nome);
         b.classList.toggle("bg-gray-300", k !== nome); b.classList.toggle("text-gray-700", k !== nome);
     });
+    document.querySelectorAll("header .barra-btn[data-aba]").forEach(function (b) { b.classList.toggle("ativo", b.dataset.aba === nome); });
     const root = gid("app-root"), mod = window.ERP_MODULOS[nome];
     const tok = ++mostrarAba._tok;
     if (mod && typeof mod.desenhar === "function") {

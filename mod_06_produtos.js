@@ -1,5 +1,5 @@
 /* =====================================================================
-   aristidesbp_caixa + Agente de IA — mod_produtos.js
+   aristidesbp_caixa — mod_produtos.js
    Módulo: Produtos, Opções, Scanner, Importação de NF-e (o catálogo é gerado pelo mod_11)
    Registro no roteador: window.ERP_MODULOS.catalogo
    Padrão: Plug & Play (IIFE) + Zero Trust

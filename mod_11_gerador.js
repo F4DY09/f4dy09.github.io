@@ -1,5 +1,5 @@
 /* =====================================================================
-   aristidesbp_caixa + Agente de IA — mod_gerador.js
+   aristidesbp_caixa — mod_gerador.js
    Módulo: Gerador e Personalizador do Catálogo (HTML Público Zero Trust)
    Registro no roteador: window.ERP_MODULOS.gerador
    Padrão: Plug & Play (IIFE) + Zero Trust
@@ -59,76 +59,6 @@
         }
     }
 
-    /* Widget público do Assistente de IA (Zero Trust: chama Edge Function no Supabase) */
-    function iniciarWidgetIA() {
-        var CFG = window.ERP_IA_CONFIG || {};
-        if (!CFG.sbUrl || !CFG.sbAnon || !CFG.iaEndpoint) return;
-        function hdr(extra) {
-            var h = { apikey: CFG.sbAnon };
-            if (String(CFG.sbAnon).split(".").length === 3) h.Authorization = "Bearer " + CFG.sbAnon;
-            for (var k in (extra || {})) h[k] = extra[k];
-            return h;
-        }
-        function sessao() {
-            var k = "erpia_sessao", s;
-            try { s = localStorage.getItem(k); } catch (e) {}
-            if (!s) {
-                s = ((window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (String(Math.random()).slice(2) + Date.now())).replace(/[^A-Za-z0-9_-]/g, "");
-                try { localStorage.setItem(k, s); } catch (e) {}
-            }
-            return s;
-        }
-        var css = "#eia-btn{position:fixed;right:16px;bottom:84px;z-index:99990;width:54px;height:54px;border-radius:50%;border:0;font-size:24px;color:#fff;background:#16a34a;box-shadow:0 6px 18px rgba(0,0,0,.3);cursor:pointer}#eia-win{position:fixed;right:16px;bottom:146px;z-index:99991;width:min(360px,92vw);height:min(480px,68vh);background:#fff;color:#111;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.3);display:none;flex-direction:column;overflow:hidden;font-family:system-ui,sans-serif}#eia-win.on{display:flex}#eia-h{background:#16a34a;color:#fff;padding:12px 14px;font-weight:700;display:flex;justify-content:space-between;align-items:center}#eia-h button{background:none;border:0;color:#fff;font-size:18px;cursor:pointer}#eia-m{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px;background:#f6f7f9}.eia-b{max-width:82%;padding:9px 12px;border-radius:12px;font-size:13.5px;white-space:pre-wrap;line-height:1.4}.eia-b.u{align-self:flex-end;background:#16a34a;color:#fff}.eia-b.a{align-self:flex-start;background:#eef2f7;color:#1c1e21}#eia-i{display:flex;gap:6px;padding:10px;border-top:1px solid #e5e7eb;background:#fff}#eia-i input{flex:1;padding:9px 11px;border:1px solid #e5e7eb;border-radius:20px;font-size:13.5px}#eia-i button{border:0;border-radius:50%;width:38px;height:38px;background:#16a34a;color:#fff;font-size:15px;cursor:pointer}";
-        var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
-        var btn = document.createElement("button"); btn.id = "eia-btn"; btn.setAttribute("aria-label", "Assistente"); btn.textContent = "💬";
-        var win = document.createElement("div"); win.id = "eia-win";
-        win.innerHTML = '<div id="eia-h"><b>🤖 Assistente</b><button id="eia-x" aria-label="Fechar">✕</button></div><div id="eia-m"></div><div id="eia-i"><input id="eia-in" maxlength="400" placeholder="Pergunte sobre produtos, serviços ou horários..."><button id="eia-s">➤</button></div>';
-        document.body.appendChild(btn); document.body.appendChild(win);
-        function bolha(t, c) { var d = document.createElement("div"); d.className = "eia-b " + c; d.textContent = t; document.getElementById("eia-m").appendChild(d); d.parentNode.scrollTop = 1e9; return d; }
-        var hist = [], busy = false, last = 0, ses = sessao();
-        btn.onclick = function () { win.classList.add("on"); if (!hist.length) bolha("Olá! Posso ajudar a escolher produtos e fechar seu pedido. O que você procura? 😊", "a"); };
-        document.getElementById("eia-x").onclick = function () { win.classList.remove("on"); };
-        function msgPedido(ped) {
-            var it = (ped.itens || []).map(function (i) { return i.id + "x" + i.qtd; }).join(";");
-            var nomes = (ped.itens || []).filter(function (i) { return i.nome; }).map(function (i) { return "• " + i.qtd + "x " + i.nome; }).join("\n");
-            return "*🛒 PEDIDO (IA) - " + (CFG.nomeLoja || "LOJA").toUpperCase() + "*\n*CÓDIGO:* #" + ped.id +
-                (ped.cliente ? "\n*👤 Cliente:* " + ped.cliente : "") + (ped.endereco ? "\n*📍 Entrega:* " + ped.endereco : "") +
-                (nomes ? "\n\n*🧾 Itens:*\n" + nomes : "") +
-                "\n\n*Total: R$ " + Number(ped.total).toFixed(2).replace(".", ",") + "*\n\n🔐 *PED-IA:* " + ped.id + "|" + it + "|" + hashPedido(ped.id + "|" + it, "");
-        }
-        function msgSolicitacao(sol) {
-            return "*📋 SOLICITAÇÃO (IA) - " + (CFG.nomeLoja || "LOJA").toUpperCase() + "*" +
-                (sol.assunto ? "\n*Assunto:* " + sol.assunto : "") + (sol.cliente ? "\n*Cliente:* " + sol.cliente : "") +
-                (sol.endereco ? "\n*Local/Endereço:* " + sol.endereco : "") + (sol.horario ? "\n*Horário desejado:* " + sol.horario : "") +
-                (sol.resumo ? "\n\n*Detalhes:*\n" + sol.resumo : "");
-        }
-        function botaoWhats(rotulo, msg) {
-            var num = String(CFG.whatsapp || "").replace(/\D/g, ""), a = document.createElement("button"), m = document.getElementById("eia-m");
-            a.textContent = rotulo;
-            a.style.cssText = "margin-top:4px;align-self:flex-start;background:#25d366;color:#fff;border:0;border-radius:10px;padding:9px 12px;font-weight:700;font-size:13px;cursor:pointer";
-            a.onclick = function () { if (!num) return alert("WhatsApp da loja não configurado."); window.open("https://wa.me/" + num + "?text=" + encodeURIComponent(msg), "_blank", "noopener,noreferrer"); };
-            m.appendChild(a); m.scrollTop = 1e9;
-        }
-        function enviar() {
-            var inp = document.getElementById("eia-in"), t = inp.value.trim();
-            if (!t || busy || Date.now() - last < 1200) return;
-            last = Date.now(); inp.value = ""; bolha(t, "u"); hist.push({ role: "user", content: t }); busy = true;
-            var w = bolha("…", "a");
-            fetch(CFG.iaEndpoint, { method: "POST", headers: hdr({ "Content-Type": "application/json" }), body: JSON.stringify({ sessao: ses, mensagens: hist.slice(-12) }) })
-                .then(function (r) { return r.json(); })
-                .then(function (d) {
-                    var tx = String(d.texto || "Não consegui responder agora.").slice(0, 1500);
-                    w.textContent = tx; hist.push({ role: "assistant", content: tx });
-                    if (d.pedido_fechado) botaoWhats("✅ Confirmar e enviar pedido no WhatsApp", msgPedido(d.pedido_fechado));
-                    if (d.encaminhar_whatsapp) botaoWhats("💬 Enviar solicitação no WhatsApp da loja", msgSolicitacao(d.encaminhar_whatsapp));
-                })
-                .catch(function () { w.textContent = "Assistente indisponível agora. Fale com a gente pelo WhatsApp 😊"; })
-                .then(function () { busy = false; });
-        }
-        document.getElementById("eia-s").onclick = enviar;
-        document.getElementById("eia-in").onkeydown = function (e) { if (e.key === "Enter") enviar(); };
-    }
-
     /* 🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥 */
     /* BLOCO 2: PREFERÊNCIAS E PRÉVIA VISUAL DO CARD */
     /* 🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥 */
@@ -143,7 +73,7 @@
         const posEl = document.querySelector('input[name="ger-foto-pos"]:checked');
         return {
             modoServicos: gid("ger-modo") ? gid("ger-modo").value === "servicos" : false,
-            catIncluirIA: gid("ger-ia") ? gid("ger-ia").checked : !!catalogoAtual.config.catIncluirIA,
+            catIncluirIA: !!window.catalogoChat && (gid("ger-ia") ? gid("ger-ia").checked : !!catalogoAtual.config.catIncluirIA),
             temaToggle: gid("ger-tema") ? gid("ger-tema").checked : !!catalogoAtual.config.temaToggle,
             mostrarConsole: gid("ger-console") ? gid("ger-console").checked : !!catalogoAtual.config.mostrarConsole,
             mpAtivo: gid("ger-mp") ? gid("ger-mp").checked : !!catalogoAtual.config.mpAtivo,
@@ -158,16 +88,12 @@
             mostrarAlerta("Para ativar o Mercado Pago, informe um link válido começando com https://", "erro");
             return false;
         }
-        if (op.catIncluirIA) {
-            const sbUrl = (catalogoAtual.config.sbUrl || "").trim();
-            const sbAnon = (catalogoAtual.config.sbAnon || "").trim();
-            if (!sbUrl || !sbAnon || !ehHttps(sbUrl) || !chavePublicaSegura(sbAnon)) {
-                mostrarAlerta("Para incluir a IA no catálogo, configure primeiro a URL HTTPS e a chave pública do Supabase em ⚙️ Configurações.", "erro");
-                return false;
-            }
+        if (op.catIncluirIA && !window.catalogoChat.pronto()) {
+            mostrarAlerta(window.catalogoChat.aviso, "erro");
+            return false;
         }
         const c = catalogoAtual.config;
-        c.catIncluirIA = op.catIncluirIA;
+        if (window.catalogoChat) c.catIncluirIA = op.catIncluirIA;
         c.temaToggle = op.temaToggle;
         c.mostrarConsole = op.mostrarConsole;
         c.mpAtivo = op.mpAtivo;
@@ -241,9 +167,8 @@
         }
         const op = lerFormOpcoes();
         if (comChat === true) {
+            if (!window.catalogoChat || !window.catalogoChat.pronto()) return mostrarAlerta(window.catalogoChat ? window.catalogoChat.aviso : "O chat no catálogo não está instalado.", "erro");
             op.catIncluirIA = true;
-            const c = catalogoAtual.config;
-            if (!c.sbUrl || !c.sbAnon || !ehHttps(c.sbUrl) || !chavePublicaSegura(c.sbAnon)) return mostrarAlerta("Para gerar com o chat, preencha antes a URL e a chave pública do Supabase.", "erro");
         }
         const modoServicos = typeof modoForcado === "boolean" ? modoForcado : op.modoServicos;
         const listaAlvo = catalogoAtual.produtos.filter(function (p) { return modoServicos ? p.servico : !p.servico; });
@@ -263,24 +188,9 @@
         const FECHA = "</scr" + "ipt>";
         const nomeArq = nomeVersao(modoServicos ? "servicos" : "catalogo", "html");
 
-        /* IA opcional (Zero Trust: apenas URL HTTPS + chave pública do Supabase) */
-        let origemIA = "'none'";
-        let blocoIA = "";
-        if (op.catIncluirIA) {
-            const sbUrl = (catalogoAtual.config.sbUrl || "").trim().replace(/\/+$/, "");
-            const sbAnon = (catalogoAtual.config.sbAnon || "").trim();
-            if (sbUrl && sbAnon && ehHttps(sbUrl) && chavePublicaSegura(sbAnon)) {
-                origemIA = new URL(sbUrl).origin;
-                const cfgIA = JSON.stringify({
-                    sbUrl: sbUrl,
-                    sbAnon: sbAnon,
-                    iaEndpoint: sbUrl + "/functions/v1/agente-ia-v2",
-                    whatsapp: catalogoAtual.config.whatsapp || "",
-                    nomeLoja: catalogoAtual.config.nomeLoja || ""
-                }).replace(/</g, "\\u003c");
-                blocoIA = "<script>window.ERP_IA_CONFIG=" + cfgIA + ";(" + iniciarWidgetIA.toString() + ")();" + FECHA;
-            }
-        }
+        /* Chat opcional no catálogo: só existe quando o módulo do agente está instalado */
+        const chat = op.catIncluirIA && window.catalogoChat.pronto() ? window.catalogoChat.gerar(FECHA) : null;
+        const origemIA = chat ? chat.origem : "'none'", blocoIA = chat ? chat.bloco : "";
 
         const blocoConsole = op.mostrarConsole ? "<script>(" + criarConsoleMobile.toString() + ")();" + FECHA : "";
         const csp = "default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src " + origemIA + "; object-src 'none'; base-uri 'none'; form-action 'none'";
@@ -345,7 +255,7 @@
         desenhar: function (root) {
             const c = catalogoAtual.config;
             const pos = lerFotoPosicao();
-            const temSb = !!(c.sbUrl && c.sbAnon && ehHttps(c.sbUrl) && chavePublicaSegura(c.sbAnon));
+            const chat = window.catalogoChat, temSb = !!chat && chat.pronto();
 
             root.innerHTML =
                 '<h2 class="text-lg font-bold text-gray-700 mb-1">🚀 Gerar e Personalizar Catálogo</h2>' +
@@ -364,13 +274,13 @@
                         '</div>' +
 
                         '<div class="space-y-3 pt-2 border-t text-sm">' +
-                            '<label class="flex items-start gap-2 cursor-pointer">' +
+                            (!chat ? '' : '<label class="flex items-start gap-2 cursor-pointer">' +
                                 '<input id="ger-ia" type="checkbox" class="h-5 w-5 mt-0.5">' +
                                 '<span><b>🤖 Adicionar Assistente de IA no catálogo</b>' +
                                 '<span class="block text-xs ' + (temSb ? 'text-green-700' : 'text-amber-700') + '">' +
-                                    (temSb ? 'Supabase configurado (Zero Trust via Edge Function).' : 'Requer URL HTTPS e chave pública do Supabase em ⚙️ Configurações.') +
+                                    (temSb ? 'Supabase configurado (Zero Trust via Edge Function).' : chat.aviso) +
                                 '</span></span>' +
-                            '</label>' +
+                            '</label>') +
 
                             '<label class="flex items-start gap-2 cursor-pointer">' +
                                 '<input id="ger-tema" type="checkbox" class="h-5 w-5 mt-0.5">' +
@@ -413,7 +323,7 @@
                 '</div>';
 
             /* Preenche estado atual */
-            gid("ger-ia").checked = !!c.catIncluirIA;
+            if (gid("ger-ia")) gid("ger-ia").checked = !!c.catIncluirIA;
             gid("ger-tema").checked = !!c.temaToggle;
             gid("ger-console").checked = !!c.mostrarConsole;
             gid("ger-mp").checked = !!c.mpAtivo;
