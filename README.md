@@ -1,6 +1,6 @@
 # aristidesbp_caixa
 
-> Documentação do projeto · versão `v2312261028` · nome anterior: ERP_ABP (o projeto no Supabase ainda usa esse nome)
+> Documentação do projeto · versão `v2312261100` · nome anterior: ERP_ABP (o projeto no Supabase ainda usa esse nome)
 
 O **aristidesbp_caixa** é um sistema de gestão para comércio em geral (lojas, lanchonetes, prestadores de serviço) que roda direto no navegador do celular, tablet ou computador. Ele funciona **sem internet**, pode ser instalado como aplicativo (PWA) e guarda os dados no próprio aparelho, protegidos por senha.
 
@@ -92,6 +92,7 @@ Arquivos do sistema e do projeto. O antigo `mod_04_console.js` (console de desen
 | `icon-192.png` | Ícone 192×192. |
 | `icon-512.png` | Ícone 512×512. |
 | `icon-512-maskable.png` | Ícone 512×512 adaptável ao formato do Android. |
+| `logo.png` | Logo deitada, usada na tela de entrada e no menu. |
 | `claude/banco_v1912261657.sql` | Estrutura do banco online multiempresa (tabelas, regras de acesso e funções). |
 | `claude/auditoria_v1912261626.md` | Auditoria de segurança anterior e plano de produção. |
 
@@ -583,7 +584,7 @@ Atualizado em 23/12/2026. Os códigos (A1, M1, D1, B1…) são os do relatório 
 
 ### Etapa 1: acabamento do site
 
-- [x] Criar e enviar os 3 ícones novos (ABP-CAIXA)
+- [x] Criar e enviar os 3 ícones novos (aristidesbp caixa com gráfico) e a logo na entrada e no menu
 - [x] Trocar "ERP_ABP" por "aristidesbp_caixa" nas telas e no app instalado, sem mudar o nome interno do banco, para não perder dados
 - [x] Remover o Console e a chamada ao `style.css`, que não existia (M23, B1)
 - [x] Incluir `mod_12` e `mod_13` na lista offline do `sw.js`
