@@ -29,16 +29,6 @@
         return (arr || []).filter(vendaValida).reduce(function (s, v) { return s + (Number(v.total) || 0); }, 0);
     }
 
-    function rotuloStatus(x) {
-        const st = x.status || "concluido";
-        return {
-            pendente: "⏳ aguardando entrega",
-            entregue: "🚚 entregue, aguardando recebimento",
-            concluido: "✅ concluído" + (x.forma ? " (" + x.forma + ")" : ""),
-            cancelado: "✖ cancelado"
-        }[st] || st;
-    }
-
     function xe(t) {
         return String(t == null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     }
@@ -50,7 +40,7 @@
         if (turnoAberto()) return mostrarAlerta("Já existe um turno aberto.", "erro");
         const fundo = parseFloat(gid("fin-fundo").value) || 0;
         fin.turnos.push({
-            id: Date.now(),
+            id: novoId(),
             dev: DEV_ID,
             inicio: new Date().toISOString(),
             fundo: fundo
@@ -100,7 +90,7 @@
             v.canceladaEm = new Date().toISOString();
             v.motivoCancel = motivo.trim().slice(0, 200) || "Sem motivo informado";
             baixarEstoque(v.itens || [], 1, "Cancelamento da venda " + v.id);
-            if (saiDaGaveta) fin.saidas.push({ id: Date.now(), dev: DEV_ID, turno: t.id, data: v.canceladaEm, valor: v.total, motivo: "Devolução da venda " + v.id, estorno: true });
+            if (saiDaGaveta) fin.saidas.push({ id: novoId(), dev: DEV_ID, turno: t.id, data: v.canceladaEm, valor: v.total, motivo: "Devolução da venda " + v.id, estorno: true });
             await salvarFin();
             finRender();
             mostrarAlerta("Venda cancelada e estoque devolvido.", "sucesso");
@@ -268,7 +258,7 @@
         });
         x += '</enviNFe>';
 
-        baixar("vendas-nfe-" + new Date().toISOString().slice(0, 10) + ".xml", x);
+        baixar(nomeVersao("vendas_nfe", "xml"), x);
         mostrarAlerta(docs.length + " documento(s) exportado(s)." + (semNCM ? " Atenção: " + semNCM + " item(ns) sem NCM." : ""), semNCM ? "erro" : "sucesso");
     }
 

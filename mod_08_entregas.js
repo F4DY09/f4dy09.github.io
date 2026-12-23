@@ -14,16 +14,6 @@
         return x.status || "concluido";
     }
 
-    function rotuloStatus(x) {
-        const st = statusDe(x);
-        return {
-            pendente: "⏳ aguardando entrega",
-            entregue: "🚚 entregue, aguardando recebimento",
-            concluido: "✅ concluído" + (x.forma ? " (" + x.forma + ")" : ""),
-            cancelado: "✖ cancelado"
-        }[st] || st;
-    }
-
     function atualizarBadgeMenu() {
         const tab = gid("tab-ent");
         if (!tab) return;

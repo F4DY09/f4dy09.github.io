@@ -10,21 +10,6 @@
     /* 🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥 */
     /* BLOCO 1: UTILITÁRIOS E RESUMO DO CLIENTE     */
     /* 🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥 */
-    function fmtTel(d) {
-        d = String(d || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
-        return d.length >= 10 ? "(" + d.slice(0, 2) + ") " + d.slice(2, d.length - 4) + "-" + d.slice(-4) : d;
-    }
-
-    function rotuloStatus(x) {
-        const st = x.status || "concluido";
-        return {
-            pendente: "⏳ aguardando entrega",
-            entregue: "🚚 entregue",
-            concluido: "✅ concluído" + (x.forma ? " (" + x.forma + ")" : ""),
-            cancelado: "✖ cancelado"
-        }[st] || st;
-    }
-
     function resumoCliente(c) {
         const ped = (fin.pedidos || []).filter(function (x) {
             return x.clienteId === c.id && (x.status || "concluido") === "concluido";
@@ -102,7 +87,7 @@
         if (c) {
             Object.assign(c, dados);
         } else {
-            catalogoAtual.clientes.push(Object.assign({ id: Date.now(), criadoEm: new Date().toISOString() }, dados));
+            catalogoAtual.clientes.push(Object.assign({ id: novoId(), criadoEm: new Date().toISOString() }, dados));
         }
 
         await salvarNoIndexedDB(catalogoAtual);

@@ -261,7 +261,7 @@
             .replace(/\u2029/g, "\\u2029");
 
         const FECHA = "</scr" + "ipt>";
-        const nomeArq = modoServicos ? "servicos.html" : "catalogo.html";
+        const nomeArq = nomeVersao(modoServicos ? "servicos" : "catalogo", "html");
 
         /* IA opcional (Zero Trust: apenas URL HTTPS + chave pública do Supabase) */
         let origemIA = "'none'";

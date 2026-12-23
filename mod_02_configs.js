@@ -41,10 +41,12 @@
         if (!ehHttps(sbUrl)) {
             return mostrarAlerta("A URL do Supabase deve começar com https://", "erro");
         }
+        const mpLink = gid("cfg-mplink").value.trim(), mpAtivo = gid("cfg-mp").checked;
+        if (!ehHttps(mpLink) || (mpAtivo && !mpLink)) return mostrarAlerta("O link do Mercado Pago deve começar com https://", "erro");
 
         const c = catalogoAtual.config;
-        c.mpLink = gid("cfg-mplink").value.trim();
-        c.mpAtivo = gid("cfg-mp").checked;
+        c.mpLink = mpLink;
+        c.mpAtivo = mpAtivo;
         c.temaToggle = gid("cfg-tema").checked;
         c.mostrarConsole = gid("cfg-console").checked;
         c.sbUrl = sbUrl;
@@ -89,30 +91,20 @@
     /* 🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥 */
     /* BLOCO 3: BACKUP LOCAL, EXEMPLO E MESCLAGEM   */
     /* 🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥 */
-    function filtrarRegistrosBackup(todos, comChaves) {
-        /* id 4 (senha) NUNCA entra no backup */
-        return todos.filter(function (x) {
-            return x.id < 3 || (comChaves && (x.id === 10 || x.id === 11));
-        });
+    /* O backup leva o cadastro e o financeiro. Senha, biometria e chaves de IA NUNCA saem do aparelho. */
+    async function montarBackup() {
+        return {
+            formato: "erp-abp-backup",
+            versao: 7,
+            geradoEm: new Date().toISOString(),
+            registros: [{ id: 1, dados: catalogoAtual }, { id: 2, dados: fin }],
+            contextos: await lerTabela("contexto")
+        };
     }
 
     async function exportarBackup() {
-        const comChaves = confirm(
-            "Incluir no backup as conexões de IA e chaves de API?\n\n" +
-            "OK = incluir (arquivo com chaves legíveis: guarde como senha).\n" +
-            "Cancelar = backup seguro sem chaves de API."
-        );
-        const todos = await lerTabela(NOME_STORE);
-        const contextos = await lerTabela("contexto");
-        const payload = {
-            formato: "erp-abp-backup",
-            versao: 6,
-            geradoEm: new Date().toISOString(),
-            registros: filtrarRegistrosBackup(todos, comChaves),
-            contextos: contextos
-        };
-        baixar("backup-erp-abp-" + DEV_ID + "-" + new Date().toISOString().slice(0, 10) + ".json", JSON.stringify(payload));
-        mostrarAlerta("Backup gerado" + (comChaves ? " (com chaves de IA)!" : " (sem chaves)!"), "sucesso");
+        baixar(nomeVersao("backup_aristidesbp_caixa", "json"), JSON.stringify(await montarBackup()));
+        mostrarAlerta("Backup gerado! Guarde em local seguro. As chaves de IA não vão no arquivo.", "sucesso");
     }
 
     /* Só imagem comum ou PDF: o anexo é aberto numa aba do próprio app, então HTML e SVG são recusados. */
@@ -482,7 +474,7 @@
             contextos: contextos
         };
 
-        baixar("backup-exemplo-unificado-erp-abp.json", JSON.stringify(payload));
+        baixar(nomeVersao("backup_exemplo", "json"), JSON.stringify(payload));
         mostrarAlerta("Backup de exemplo unificado baixado! Use 'Sincronizar' abaixo para importar.", "sucesso");
     }
 
@@ -523,23 +515,25 @@
     async function gunz(buf) {
         return await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
     }
-    async function chaveArq(senha, salt, uso) {
+    /* CBK2 = 600 mil iterações (igual ao login); CBK1 = backups antigos, 200 mil */
+    async function chaveArq(senha, salt, uso, it) {
         const km = await crypto.subtle.importKey("raw", enc.encode(senha), "PBKDF2", false, ["deriveKey"]);
-        return crypto.subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: ITER, hash: "SHA-256" }, km, { name: "AES-GCM", length: 256 }, false, [uso]);
+        return crypto.subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: it, hash: "SHA-256" }, km, { name: "AES-GCM", length: 256 }, false, [uso]);
     }
     async function cifrarArq(bytes, senha) {
         const salt = crypto.getRandomValues(new Uint8Array(16));
         const iv = crypto.getRandomValues(new Uint8Array(12));
-        const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, await chaveArq(senha, salt, "encrypt"), bytes));
+        const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, await chaveArq(senha, salt, "encrypt", ITER_NOVO), bytes));
         const out = new Uint8Array(32 + ct.length);
-        out.set(enc.encode("CBK1"), 0); out.set(salt, 4); out.set(iv, 20); out.set(ct, 32);
+        out.set(enc.encode("CBK2"), 0); out.set(salt, 4); out.set(iv, 20); out.set(ct, 32);
         return out;
     }
     async function decifrarArq(buf, senha) {
         buf = new Uint8Array(buf);
-        if (new TextDecoder().decode(buf.slice(0, 4)) !== "CBK1") throw new Error("Arquivo de backup não reconhecido.");
+        const it = { CBK1: ITER, CBK2: ITER_NOVO }[new TextDecoder().decode(buf.slice(0, 4))];
+        if (!it) throw new Error("Arquivo de backup não reconhecido.");
         try {
-            return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(20, 32) }, await chaveArq(senha, buf.slice(4, 20), "decrypt"), buf.slice(32)));
+            return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(20, 32) }, await chaveArq(senha, buf.slice(4, 20), "decrypt", it), buf.slice(32)));
         } catch (e) {
             throw new Error("Senha do backup incorreta (ou arquivo corrompido).");
         }
@@ -557,9 +551,7 @@
             }
             const senha = senhaBkp();
             if (!NUVEM.token) await nuvemLogin();
-            const todos = await lerTabela(NOME_STORE);
-            const contextos = await lerTabela("contexto");
-            const txt = JSON.stringify({ formato: "erp-abp-backup", versao: 6, geradoEm: new Date().toISOString(), registros: filtrarRegistrosBackup(todos, true), contextos: contextos });
+            const txt = JSON.stringify(await montarBackup());
             const bin = await cifrarArq(await gz(txt), senha);
             const nome = "backup-" + DEV_ID + "-" + new Date().toISOString().replace(/[:.]/g, "-") + ".cbk";
             const r = await sbFetch(sbBase() + "/storage/v1/object/backups/" + NUVEM.uid + "/" + nome, {
@@ -614,6 +606,8 @@
             console.error(e); mostrarAlerta(e.message, "erro");
         }
     }
+
+    document.addEventListener("erp:bloqueado", function () { NUVEM.token = null; NUVEM.uid = null; });
 
     /* Exposição global controlada para integração Plug & Play */
     window.exportarBackup = exportarBackup;
@@ -1363,7 +1357,7 @@
         return SQL_BACKUP_NOVO + "\n\n" + SQL_IA_V2_NOVO.split("@@TOKEN_SYNC@@").join(tok) + "\n";
     }
     async function agBaixarSql() {
-        baixar("supabase_setup_completo.sql", await agSqlTexto());
+        baixar(nomeVersao("supabase_setup_completo", "sql"), await agSqlTexto());
         await agPreencherTela();
         mostrarAlerta("SQL v4 baixado! Abra o SQL Editor do Supabase, cole o conteúdo e clique em RUN.", "sucesso");
     }
@@ -2124,7 +2118,7 @@
             gid("btn-sen-alt").onclick = alterarSenhaLocal;
             gid("btn-nv-env").onclick = nuvemEnviar;
             gid("btn-nv-lis").onclick = nuvemListar;
-            gid("btn-nv-sql").onclick = function () { baixar("supabase_backup.sql", SQL_BACKUP + "\n"); mostrarAlerta("SQL baixado!", "sucesso"); };
+            gid("btn-nv-sql").onclick = function () { baixar(nomeVersao("supabase_backup", "sql"), SQL_BACKUP + "\n"); mostrarAlerta("SQL baixado!", "sucesso"); };
 
             /* Assistente Supabase v4: liga os botões e preenche os campos salvos */
             agLigarEventos();

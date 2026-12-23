@@ -81,12 +81,6 @@
         return { txt: "⏳ previsto", cls: "text-amber-700" };
     }
 
-    function fmtData(iso) {
-        if (!iso) return "";
-        const p = iso.split("-");
-        return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : iso;
-    }
-
     function validarForm(v) {
         if (!v.tipo) return "Selecione entrada ou saída.";
         if (!v.descricao) return "Informe a descrição.";
@@ -283,6 +277,7 @@
         caixaRascMigrar().catch(function (e) { console.warn("Rascunho antigo não migrado:", e); });
     });
     document.addEventListener("erp:bloqueando", function () { caixaRascDescarregar(); });
+    document.addEventListener("erp:bloqueado", function () { anexoCache = {}; caixaAnexoPendente = null; });
 
     async function caixaRascApagar() {
         clearTimeout(caixaRascTimer);
@@ -351,7 +346,7 @@
         caixaOcupado = true;
         gid("btn-caixa-salvar").disabled = true;
         try {
-            const grupoId = Date.now();
+            const grupoId = novoId(361);
             let anexoId = null, anexoTipo = null, anexoFormato = null;
             if (caixaAnexoPendente) {
                 anexoTipo = "boleto";
@@ -580,7 +575,7 @@
             anexoId = await salvarAnexo(processado, anexoTipo, Date.now());
             anexoFormato = processado.formato;
         }
-        const grupoId = Date.now();
+        const grupoId = novoId(361);
         const base = {
             dev: DEV_ID, tipo: v.tipo, descricao: v.descricao, categoria: v.categoria,
             dataVencimento: v.dataVencimento, codigoBarras: v.codigoBarras,

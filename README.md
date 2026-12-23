@@ -1,6 +1,6 @@
 # aristidesbp_caixa
 
-> Documentação do projeto · versão `v2312261129` · nome anterior: ERP_ABP (o projeto no Supabase ainda usa esse nome)
+> Documentação do projeto · versão `v2312261138` · nome anterior: ERP_ABP (o projeto no Supabase ainda usa esse nome)
 
 O **aristidesbp_caixa** é um sistema de gestão para comércio em geral (lojas, lanchonetes, prestadores de serviço) que roda direto no navegador do celular, tablet ou computador. Ele funciona **sem internet**, pode ser instalado como aplicativo (PWA) e guarda os dados no próprio aparelho, protegidos por senha.
 
@@ -51,13 +51,14 @@ O **aristidesbp_caixa** é um sistema de gestão para comércio em geral (lojas,
 
 ## 3. Como funciona por dentro
 
-- O `index.html` é a **casca**: login, criptografia, banco local, menu e roteador. Cada tela é um módulo que se registra em `window.ERP_MODULOS.<nome> = { desenhar(root) }` e é aberta por `mostrarAba("<nome>")`.
+- O `index.html` é a **casca** (telas de entrada e menu) e o `nucleo.js` cuida de login, criptografia, banco local e roteador. Cada tela é um módulo que se registra em `window.ERP_MODULOS.<nome> = { desenhar(root) }` e é aberta por `mostrarAba("<nome>")`.
 - Registros da store `CatalogoStore`:
 
 | id | Conteúdo |
 |---|---|
 | 1 | Produtos, clientes e configurações |
-| 2 | Vendas, pedidos, turnos, sangrias, movimentos de estoque e lançamentos |
+| 2 | Turnos, lançamentos e a lista das partes do financeiro |
+| 2:lista:mês | Vendas, pedidos, saídas e movimentos de estoque, um registro por mês |
 | 4 | Verificador da senha e chave de dados embrulhada |
 | 5 | Biometria |
 | 10 | Atendente virtual do catálogo |
@@ -74,8 +75,9 @@ Arquivos do sistema e do projeto. O antigo `mod_04_console.js` (console de desen
 
 | Arquivo | Para que serve |
 |---|---|
-| `index.html` | Casca do sistema: estilos, tela de bloqueio, barra inferior, menu, núcleo, roteador e uma cópia do módulo de avisos. |
-| `mod_01_avisos.js` | Tela de avisos (backup, sincronização, responsabilidade, contato). **Não é carregado**: o `index.html` usa a cópia interna. |
+| `index.html` | Casca do sistema: estilos, tela de bloqueio, barra inferior e menu. |
+| `nucleo.js` | Núcleo: login, criptografia, banco local, estoque, menu e roteador. |
+| `mod_01_avisos.js` | Tela de avisos (backup, sincronização, responsabilidade, contato). |
 | `mod_02_configs.js` | Configurações, senha, backup local e na nuvem, mesclagem e assistente do atendente virtual no Supabase. |
 | `mod_03_agente.js` | Agente de IA: conexões, chat, Fontes/Skills, anexos, áudio, voz e conversas salvas. |
 | `mod_05_loja.js` | Dados da loja: identidade, contato, Pix, dados fiscais, banner e logo. |
@@ -87,6 +89,7 @@ Arquivos do sistema e do projeto. O antigo `mod_04_console.js` (console de desen
 | `mod_11_gerador.js` | Gerador personalizado do catálogo público, com IA opcional. |
 | `mod_12_controlecaixa.js` | Contas a pagar/receber, parcelas, anexos, rascunho automático e leitura por IA. |
 | `mod_13_dashboard.js` | Painel com vencimentos, estoque baixo, saldo e turno. |
+| `sandbox_ia.html` | Página isolada para testar código escrito pela IA. |
 | `sw.js` | Service Worker: rede primeiro, cache quando não há internet. |
 | `manifest.webmanifest` | Nome, cores e ícones para instalar como aplicativo. |
 | `icon-192.png` | Ícone 192×192. |
@@ -102,7 +105,7 @@ Arquivos do sistema e do projeto. O antigo `mod_04_console.js` (console de desen
 
 Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não entram; auxiliares internas aparecem junto da função principal. 🌐 = disponível para todos os módulos.
 
-### 5.1 `index.html` (núcleo, todas 🌐)
+### 5.1 `nucleo.js` (todas 🌐)
 
 **Utilitários**
 
@@ -128,7 +131,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | `dbOuvirVersao` | Fecha o banco se outra aba o atualizar. |
 | `inicializarDB` | Abre/cria o banco `erp_abp`. |
 | `cxAleat` | Gera bytes aleatórios. |
-| `cxCifrar` / `cxDecifrar` | Cifra e decifra um registro. |
+| `cxCifrar` / `cxCifrarTexto` / `cxDecifrar` | Cifra e decifra um registro. |
 | `cxEmbrulhar` / `cxDesembrulhar` | Protege e recupera a chave de dados. |
 | `cxNovoDek` | Cria a chave de dados AES-256. |
 | `cxAbrir` | Coloca as chaves na sessão. |
@@ -141,7 +144,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | `ctxGravar` / `ctxApagar` | Grava (cifrado) e apaga na store `contexto`. |
 | `dbLimparTudo` / `auxApagarTudo` | Apaga o banco principal e os das conversas e do rascunho. |
 | `carregarDoIndexedDB` / `salvarNoIndexedDB` | Carrega e salva o catálogo. |
-| `carregarFin` / `salvarFin` | Carrega e salva os dados financeiros. |
+| `carregarFin` / `salvarFin` / `finPartes` / `finVazio` | Carregam e salvam o financeiro, dividido por mês. |
 
 **Estoque**
 
@@ -149,6 +152,9 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 |---|---|
 | `hashPedido` | Código de conferência do pedido. |
 | `turnoAberto` | Acha o turno aberto neste aparelho. |
+| `novoId` | Id numérico único. |
+| `carimbo` / `nomeVersao` | Nome de arquivo no padrão `nome_vDDMMAAHHMM.tipo`. |
+| `fmtData` / `fmtTel` / `rotuloStatus` | Formatam data, telefone e situação do pedido. |
 | `vendaValida` | Diz se a venda não foi cancelada. |
 | `dataLocal` / `hojeISO` / `dataHoraFuso` | Datas no horário do aparelho. |
 | `estoqueDe` | Saldo de um produto. |
@@ -185,7 +191,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | `garantirAbaUnica` (`tentar`) | Evita duas abas no mesmo banco. |
 | `avisoAbaDupla` | Tela de aviso de aba duplicada. |
 
-### 5.2 `mod_01_avisos.js` (e cópia no `index.html`)
+### 5.2 `mod_01_avisos.js`
 
 | Função | Para que serve |
 |---|---|
@@ -199,7 +205,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | `salvarConfigsGerais` | Salva Mercado Pago, tema, console e Supabase. |
 | `alterarSenhaLocal` | Tela de troca de senha; usa `trocarSenhaSegura`. |
 | `apagarBancoLocal` | Oferece backup e apaga o banco. |
-| `filtrarRegistrosBackup` | Escolhe o que entra no backup; a senha nunca entra. |
+| `montarBackup` | Monta o backup, sem senha e sem chaves de IA. |
 | `exportarBackup` 🌐 | Baixa o backup em JSON. |
 | `anexoValido` | Aceita só anexo de imagem ou PDF. |
 | `limparFin` / `limparItens` / `limparCatalogo` / `limparRemovidos` | Conferem cada registro do backup antes de importar. |
@@ -298,7 +304,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | `iaFontesAtivarSelecionadas` | Liga/desliga as marcadas. |
 | `iaExcluirFontesLote` / `iaFontesApagarSelecionadas` | Apaga em lote. |
 | `iaFontesBaixarSelecionadas` | Baixa as marcadas em `.md`. |
-| `iaCarimbo` / `iaNomePadrao` | Data e hora; nome no padrão de versão. |
+| `iaNomePadrao` | Data e hora; nome no padrão de versão. |
 | `iaExtDeLang` / `iaBaixarTexto` | Extensão da linguagem; baixa texto. |
 | `iaRenderizarFontesLista` | Desenha a lista. |
 
@@ -390,7 +396,8 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | `agenteIr` 🌐 / `agenteAoTrocarAba` 🌐 | Navega no agente; reage à troca de tela. |
 | `garantirChatFlutuante` | Cria o painel do chat. |
 | `iaRenderizarSeletorConexoes` / `iaRenderizarConfigHub` | Lista de conexões. |
-| `aguardarLogin` | Carrega o agente após o login. |
+| `iaEditarConexao` / `iaCancelarEdicao` / `iaUrlLiberada` | Editam uma conexão; conferem se o endereço é permitido. |
+| `agenteAoBloquear` 🌐 | Ao bloquear, para voz e microfone e limpa a memória. |
 | `ERP_MODULOS.agente.desenhar` (`preencherPadrao`) | Desenha a tela; preenche o provedor. |
 
 ### 5.5 `mod_05_loja.js`
@@ -425,7 +432,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 
 | Função | Para que serve |
 |---|---|
-| `brNum` / `fmtTel` | Lê número brasileiro; formata telefone. |
+| `brNum` | Lê número brasileiro. |
 | `clienteDoPedido` (`nm`) / `clientePdv` | Acha ou cria o cliente. |
 | `resolverItem` | Confere produto, opções e preço. |
 | `validarPedido` (`g`) | Valida a mensagem do WhatsApp. |
@@ -443,7 +450,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 
 | Função | Para que serve |
 |---|---|
-| `statusDe` / `rotuloStatus` | Situação do pedido e seu texto. |
+| `statusDe` | Situação do pedido. |
 | `atualizarBadgeMenu` | Quantidade em aberto no menu. |
 | `alterarPedido` | Muda, salva e redesenha. |
 | `confirmarEntrega` / `confirmarRecebimento` / `cancelarPedido` | Etapas do pedido. |
@@ -455,7 +462,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | Função | Para que serve |
 |---|---|
 | `somaForma` / `somaSaidas` / `somaEntregas` / `somaTotal` | Somas por pagamento, sangria, entregas em dinheiro e total. |
-| `rotuloStatus` / `xe` | Texto da situação; protege texto no XML. |
+| `xe` | Protege texto no XML. |
 | `abrirTurno` / `fecharTurno` / `assumirTurno` | Abre, fecha ou assume o turno. |
 | `cancelarVenda` | Cancela a venda e devolve estoque e dinheiro. |
 | `finDados` (`dentro`) | Filtra por período. |
@@ -469,7 +476,6 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 
 | Função | Para que serve |
 |---|---|
-| `fmtTel` / `rotuloStatus` | Formata telefone; texto da situação. |
 | `resumoCliente` | Quantidade, total e última compra. |
 | `clienteAbrir` / `clienteFechar` | Abre e fecha a ficha. |
 | `clienteSalvar` / `clienteExcluir` | Salva e exclui. |
@@ -507,7 +513,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | Função | Para que serve |
 |---|---|
 | `garantirArray` | Garante a lista de lançamentos. |
-| `somarMeses` / `fmtData` | Datas. |
+| `somarMeses` | Datas das parcelas. |
 | `gerarParcelas` | Cria as parcelas. |
 | `statusVisual` / `validarForm` | Situação na tela; valida o formulário. |
 | `formatoDeArquivo` / `tamanhoLegivel` | Tipo e tamanho do arquivo. |
@@ -530,7 +536,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 
 | Função | Para que serve |
 |---|---|
-| `somarDias` / `estadoData` / `fmtData` | Datas e situação do vencimento. |
+| `somarDias` / `estadoData` | Datas e situação do vencimento. |
 | `calcularVencendo` | Contas e produtos vencendo. |
 | `produtosEstoqueBaixo` | Produtos no mínimo ou abaixo. |
 | `resumoTexto` / `painelResumoVencimentos` 🌐 | Resumo que o agente lê. |
@@ -606,9 +612,9 @@ Atualizado em 23/12/2026. Os códigos (A1, M1, D1, B1…) são os do relatório 
 - [x] Data errada após as 21h (M1, M2)
 - [x] Caixa e PDV: turno, estoque, cancelamento e baixa (M4 a M13)
 - [x] Produtos e catálogo (M14 a M19)
-- [ ] Agente, backup e segurança (M3, M20 a M22, M25 a M27, M29)
+- [x] Agente, backup e segurança (M3, M20 a M22, M25 a M27, M29)
 - [x] Botões invisíveis (M24)
-- [ ] Ajustes menores (B2 a B12)
+- [x] Ajustes menores (B2 a B12)
 
 ### Etapa 4: banco online e vários usuários
 

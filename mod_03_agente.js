@@ -14,9 +14,9 @@
     /* Define os provedores padrão com modelo e endpoint base */
     const PROVEDORES_PADRAO = {
         gemini: { modelo: "gemini-flash-latest", url: "https://generativelanguage.googleapis.com/v1beta/models" },
-        openai: { modelo: "gpt-4o-mini", url: "https://api.openai.com/v1/chat/completions" },
-        claude: { modelo: "claude-3-5-sonnet-latest", url: "https://api.anthropic.com/v1/messages" },
-        grok: { modelo: "grok-2-latest", url: "https://api.x.ai/v1/chat/completions" },
+        openai: { modelo: "gpt-5.4-mini", url: "https://api.openai.com/v1/chat/completions" },
+        claude: { modelo: "claude-sonnet-5-6", url: "https://api.anthropic.com/v1/messages" },
+        grok: { modelo: "grok-4.7", url: "https://api.x.ai/v1/chat/completions" },
         groq: { modelo: "llama-3.3-70b-versatile", url: "https://api.groq.com/openai/v1/chat/completions" },
         openrouter: { modelo: "openrouter/auto", url: "https://openrouter.ai/api/v1/chat/completions" },
         cerebras: { modelo: "llama3.1-8b", url: "https://api.cerebras.ai/v1/chat/completions" },
@@ -101,6 +101,7 @@
     let iaConvMidias = new Set();      /* mídias "a:" já gravadas da conversa atual */
     let iaConvIds = new Set();         /* ids das Fontes que têm conversa guardada com mídias */
     let iaConvAvisou = false;
+    let iaConvJaAvisou = false;        /* o aviso de conversa restaurada aparece só uma vez por carregamento */
 
     /* Estado de edição inline de mensagens da conversa */
     let iaEditandoIdx = -1;
@@ -112,6 +113,19 @@
     /* Valida URL HTTPS ou localhost/127.0.0.1 */
     function iaUrlOk(u) {
         return /^https:\/\//i.test(u) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(u);
+    }
+
+    /* A CSP da página só deixa falar com os endereços da lista: avisa antes, em vez de falhar no envio */
+    function iaUrlLiberada(u) {
+        const meta = document.querySelector('meta[http-equiv="Content-Security-Policy"]');
+        const regra = /connect-src ([^;]*)/.exec(meta ? meta.content : "");
+        let alvo;
+        try { alvo = new URL(u); } catch (e) { return false; }
+        if (!regra || alvo.origin === location.origin) return true;
+        return regra[1].split(/\s+/).some(function (o) {
+            const m = /^(https?:)\/\/(\*\.)?([^:/]+)(:\*)?$/.exec(o);
+            return !!m && m[1] === alvo.protocol && (m[2] ? alvo.hostname.endsWith("." + m[3]) : alvo.hostname === m[3]) && (!!m[4] || !alvo.port);
+        });
     }
 
     /* Classifica o tipo de modelo para priorizar modelos de texto no fallback */
@@ -216,6 +230,7 @@
 
     /* Persiste o estado do hub no registro 11 e atualiza as visualizações */
     async function iaSalvarHub() {
+        if (!iaHubCarregado) return;   /* sem ter lido as conexões, gravar aqui apagaria as chaves */
         await regGravar(11, iaHubState);
         iaRenderizarSeletorConexoes();
         iaRenderizarRanking();
@@ -273,8 +288,11 @@
         let apiKey = gid("ia-conn-key").value.trim();
         if (!apiKey && (provedor === "ollama" || provedor === "lmstudio")) apiKey = "sem-chave";
 
+        const editada = editId ? iaHubState.conexoes.find(function (x) { return x.id === editId; }) : null;
+        if (editada && !apiKey) apiKey = editada.apiKey;   /* campo vazio na edição = mantém a chave */
         if (!url || !apiKey) return mostrarAlerta("Preencha a URL da API e a API Key.", "erro");
         if (!iaUrlOk(url)) return mostrarAlerta("A URL deve começar com https:// (ou http://localhost).", "erro");
+        if (!iaUrlLiberada(url)) return mostrarAlerta("Este endereço não está liberado na segurança do sistema: " + new URL(url).host + ". Use um dos provedores da lista ou peça para liberar.", "erro");
 
         if (editId) {
             const idx = iaHubState.conexoes.findIndex(function (x) { return x.id === editId; });
@@ -312,11 +330,7 @@
             mostrarAlerta(criadas ? criadas + " conexão(ões) criada(s)!" : "Estes modelos já estavam cadastrados.", "sucesso");
         }
 
-        gid("ia-conn-edit-id").value = "";
-        gid("ia-conn-nome").value = "";
-        gid("ia-conn-key").value = "";
-        gid("ia-conn-btn-salvar").textContent = "➕ Criar conexões";
-        gid("ia-conn-btn-cancelar").classList.add("hidden");
+        iaCancelarEdicao();
         await iaSalvarHub();
     }
 
@@ -342,15 +356,9 @@
     }
 
     /* Grava ou atualiza um registro na store "contexto" */
-    function iaGravarFonteRegistro(rec) {
-        return new Promise(function (resolve, reject) {
-            if (!db) return reject(new Error("Banco local indisponível."));
-            const tx = db.transaction(["contexto"], "readwrite");
-            const store = tx.objectStore("contexto");
-            const req = rec.id != null ? store.put(rec) : store.add(rec);
-            req.onsuccess = function (e) { resolve(e.target.result || rec.id); };
-            req.onerror = function () { reject(new Error("Falha ao salvar Fonte no banco.")); };
-        });
+    async function iaGravarFonteRegistro(rec) {
+        if (!db) throw new Error("Banco local indisponível.");
+        return ctxGravar(rec); /* já grava cifrado */
     }
 
     /* Exclui um registro da store "contexto" */
@@ -875,19 +883,10 @@
             partes.push(iaCercaSegura(String(x.conteudo || "")));
             partes.push("");
         });
-        iaBaixarTexto("fontes_" + iaCarimbo() + ".md", partes.join("\n"));
+        iaBaixarTexto("fontes_" + carimbo() + ".md", partes.join("\n"));
     }
 
     /* Carimbo no padrão de versionamento do usuário: DDMMAAHHMM (ex.: 1212260003 = 12/12/26 00:03) */
-    function iaCarimbo() {
-        const d = new Date();
-        const pad = function (n) { return String(n).padStart(2, "0"); };
-        return pad(d.getDate()) + pad(d.getMonth() + 1) + pad(d.getFullYear() % 100) + pad(d.getHours()) + pad(d.getMinutes());
-    }
-
-    /* Monta o nome no padrão nome_datahora.tipo (ex.: abp_1212260003.md).
-       manter=false (salvar): troca o carimbo antigo pelo de agora (nova versão).
-       manter=true (baixar): mantém o carimbo que já está no título; só acrescenta se não houver. */
     function iaNomePadrao(titulo, manter) {
         let n = String(titulo || "").replace(/[\\\/:*?"<>|\u0000-\u001f]/g, "_").replace(/\s+/g, " ").trim();
         let ext = ".md";
@@ -897,11 +896,11 @@
             n = n.slice(0, p);
         }
         n = n.replace(/[\s._-]+$/, "");
-        const tem = /_(\d{10})$/.test(n);
+        const tem = /_v?(\d{10})$/.test(n);
         if (tem && manter) return n + ext;
-        if (tem) n = n.replace(/_\d{10}$/, "");
+        if (tem) n = n.replace(/_v?\d{10}$/, "");
         if (!n) n = "fonte";
-        return n + "_" + iaCarimbo() + ext;
+        return n + "_v" + carimbo() + ext;
     }
 
     function iaExtDeLang(l) {
@@ -1027,7 +1026,7 @@
         if (!txt) return;
         if (btn.getAttribute("data-cod") === "copiar") return iaCopiarTexto(txt, "Código copiado.");
         const lang = bloco.querySelector(".iac-code-h span");
-        iaBaixarTexto("codigo_" + iaCarimbo() + "." + iaExtDeLang(lang ? lang.textContent : ""), txt);
+        iaBaixarTexto("codigo_" + carimbo() + "." + iaExtDeLang(lang ? lang.textContent : ""), txt);
     }
 
     /* Renderiza a listagem filtrável de Fontes abaixo do formulário */
@@ -1240,6 +1239,11 @@ function iaExtrairBlocos(texto) {
 
             "Você é o assistente de IA do aristidesbp_caixa. Responda em português claro, direto e útil. Você recebe diretamente anexos de texto, imagens e PDFs enviados no chat, além das Fontes salvas no banco quando habilitadas. Para desenhos ou logos simples, você pode responder com um bloco ```svg."
         ];
+        /* Vem logo no início: o texto final é cortado no fim quando há muitas Fontes */
+        const temMidia = (anexosAtuais || []).some(function (a) { return a.tipo === "imagem" || a.tipo === "pdf"; });
+        if (temMidia && iaExtratores.length) {
+            partes.push("=== EXTRAÇÃO DE DADOS (REGRA OBRIGATÓRIA) ===\n" + iaExtratores.map(function (x) { return x.instrucaoPrompt; }).join("\n\n"));
+        }
         const fontes = iaOpts.fontes ? await iaCarregarFontes() : [];
         if (fontes.length) {
             /* Instruções fixas (ex-skills): sempre inteiras, limite total de 12000 caracteres */
@@ -1262,10 +1266,6 @@ function iaExtrairBlocos(texto) {
             if (ctxFontes) partes.push("=== FONTES DO BANCO ===\n" + ctxFontes);
         }
 
-        const temMidia = (anexosAtuais || []).some(function (a) { return a.tipo === "imagem" || a.tipo === "pdf"; });
-        if (temMidia && iaExtratores.length) {
-            partes.push("=== EXTRAÇÃO DE DADOS (REGRA OBRIGATÓRIA) ===\n" + iaExtratores.map(function (x) { return x.instrucaoPrompt; }).join("\n\n"));
-        }
 
 
         return partes.join("\n\n").slice(0, iaOpts.fontesModo === "total" ? 900000 : 42000);
@@ -1276,15 +1276,22 @@ function iaExtrairBlocos(texto) {
     /* 🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥 */
     /* Executa fetch com timeout próprio somado ao AbortSignal do usuário */
     async function iaFetchComTimeout(url, init, timeoutMs) {
-        const ctrl = new AbortController();
-        const timer = setTimeout(function () { ctrl.abort(); }, timeoutMs || 90000);
+        const ctrl = new AbortController(), limite = timeoutMs || 90000;
+        let esgotou = false;
+        const timer = setTimeout(function () { esgotou = true; ctrl.abort(); }, limite);
         const onAbort = function () { ctrl.abort(); };
         if (init && init.signal) {
             if (init.signal.aborted) ctrl.abort();
             else init.signal.addEventListener("abort", onAbort, { once: true });
         }
         try {
-            return await fetch(url, Object.assign({}, init, { signal: ctrl.signal }));
+            const r = await fetch(url, Object.assign({}, init, { signal: ctrl.signal }));
+            const corpo = await r.arrayBuffer(); /* o limite de tempo vale também para o corpo da resposta */
+            return new Response(corpo.byteLength ? corpo : null, { status: r.status, statusText: r.statusText, headers: r.headers });
+        } catch (e) {
+            /* Demora da IA não é cancelamento do usuário: vira erro comum e a próxima conexão é tentada */
+            if (esgotou && !(init && init.signal && init.signal.aborted)) throw new Error("Tempo esgotado: a IA não respondeu em " + Math.round(limite / 1000) + " s.");
+            throw e;
         } finally {
             clearTimeout(timer);
             if (init && init.signal && typeof init.signal.removeEventListener === "function") {
@@ -1293,7 +1300,6 @@ function iaExtrairBlocos(texto) {
         }
     }
 
-    /* Chama o provedor selecionado e indica se a resposta foi truncada */
     async function iaChamarProvedor(conn, sys, msgs, signal, timeoutMs) {
         const prov = conn.provedor;
         if (prov !== "gemini" && msgs.some(function (m) { return m.audios && m.audios.length; })) throw new Error("Este modelo não aceita áudio. Use uma conexão Gemini.");
@@ -1357,7 +1363,8 @@ function iaExtrairBlocos(texto) {
         const r = await iaFetchComTimeout(conn.url || "https://api.openai.com/v1/chat/completions", {
             method: "POST",
             headers: { "Content-Type": "application/json", "Authorization": "Bearer " + conn.apiKey },
-            body: JSON.stringify({ model: conn.modelo, max_tokens: 8192, messages: apiMsgs }),
+            /* a OpenAI trocou o nome do limite; os compatíveis seguem com o antigo */
+            body: JSON.stringify(Object.assign({ model: conn.modelo, messages: apiMsgs }, prov === "openai" ? { max_completion_tokens: 8192 } : { max_tokens: 8192 })),
             signal: signal
         }, timeoutMs);
         const j = await r.json().catch(function () { return {}; });
@@ -1704,7 +1711,9 @@ function iaExtrairBlocos(texto) {
             };
             window.addEventListener("message", ouvir);
             tmr = setTimeout(function () { fechar({ timeout: true, ok: 0, total: IA_RANK_CODIGO_CASOS.length, falhas: [], erroCodigo: "" }); }, timeoutMs || 8000);
-            fr.srcdoc = "<!doctype html><meta charset=utf-8><script>" + pre + "<\/script><script>" + limpo + "\n<\/script><script>" + arn + "<\/script>";
+            /* Página própria e isolada (sandbox): a CSP do sistema não aceita script embutido */
+            fr.onload = function () { if (fr.contentWindow) fr.contentWindow.postMessage({ scripts: [pre, limpo, arn] }, "*"); };
+            fr.src = "sandbox_ia.html";
             document.body.appendChild(fr);
         });
     }
@@ -1894,6 +1903,7 @@ function iaExtrairBlocos(texto) {
                     '<span class="min-w-0 flex-1 truncate">🔑 ' + esc(c.nome) + (c.id === iaHubState.ativaId ? ' <b class="text-green-700">(em uso)</b>' : '') + temp + '</span>' +
                     '<span class="flex items-center gap-2 flex-none">' +
                         '<button type="button" data-rk-alt="' + esc(c.id) + '" title="Alternar entre ativo e pausado" class="' + (c.pausada ? 'bg-amber-500' : 'bg-green-600') + ' text-white text-xs font-bold px-2 py-1 rounded">' + (c.pausada ? '⏸ Pausado' : '✅ Ativo') + '</button>' +
+                        '<button type="button" data-ed-conn="' + esc(c.id) + '" title="Editar conexão" class="bg-blue-600 text-white text-xs font-bold px-2 py-1 rounded">✏️</button>' +
                         '<button type="button" data-del-conn="' + esc(c.id) + '" class="bg-red-700 text-white text-xs font-bold px-2 py-1 rounded">✕</button>' +
                     '</span></div>';
             }).join("");
@@ -1903,6 +1913,31 @@ function iaExtrairBlocos(texto) {
                     (usaManual ? '<button type="button" data-rk-nota="' + esc(g.chave) + '" title="Definir a nota à mão (0 a 100)" class="bg-gray-200 text-gray-800 text-xs font-bold px-2 py-1 rounded flex-none">✏️</button>' : '') +
                 '</div><div class="mt-2 space-y-1 border-t pt-2">' + contas + '</div></div>';
         }).join("");
+    }
+
+    /* Leva a conexão para o formulário; a chave não é mostrada */
+    function iaEditarConexao(id) {
+        const c = iaHubState.conexoes.find(function (x) { return x.id === id; });
+        if (!c || !gid("ia-conn-prov")) return;
+        gid("ia-conn-prov").value = c.provedor;
+        gid("ia-conn-prov").dispatchEvent(new Event("change"));
+        gid("ia-conn-edit-id").value = c.id;
+        gid("ia-conn-nome").value = c.nome || "";
+        gid("ia-conn-modelo").value = c.modelo || "";
+        gid("ia-conn-url").value = c.url || "";
+        gid("ia-conn-key").value = "";
+        gid("ia-conn-key").placeholder = "Deixe vazio para manter a chave atual";
+        gid("ia-conn-btn-salvar").textContent = "💾 Salvar alterações";
+        gid("ia-conn-btn-cancelar").classList.remove("hidden");
+        gid("ia-card-nova-conn").scrollIntoView({ block: "start" });
+    }
+
+    function iaCancelarEdicao() {
+        ["ia-conn-edit-id", "ia-conn-nome", "ia-conn-key"].forEach(function (id) { gid(id).value = ""; });
+        gid("ia-conn-key").placeholder = "Cole sua chave de API";
+        gid("ia-conn-btn-salvar").textContent = "➕ Criar conexões";
+        gid("ia-conn-btn-cancelar").classList.add("hidden");
+        gid("ia-conn-prov").dispatchEvent(new Event("change"));
     }
 
     function iaRankingLigar() {
@@ -1932,6 +1967,8 @@ function iaExtrairBlocos(texto) {
                 iaRenderizarRanking();
                 return;
             }
+            const ed = ev.target.closest("[data-ed-conn]");
+            if (ed) return iaEditarConexao(ed.getAttribute("data-ed-conn"));
             const d = ev.target.closest("[data-del-conn]");
             if (d && window.confirm("Excluir esta conexão?")) {
                 const id = d.getAttribute("data-del-conn");
@@ -2355,7 +2392,7 @@ function iaExtrairBlocos(texto) {
         rec.partes.forEach(function (pt) { todo.set(pt, o); o += pt.length; });
         const bytes = iaWavBytes(todo, taxa);
         if (bytes.length > IA_MAX_BYTES) return mostrarAlerta("Áudio excede 10 MB.", "erro");
-        iaAnexosPend.push(iaNovoAnexoAudio("gravacao_" + iaCarimbo() + ".wav", "audio/wav", iaBytesParaB64(bytes)));
+        iaAnexosPend.push(iaNovoAnexoAudio("gravacao_" + carimbo() + ".wav", "audio/wav", iaBytesParaB64(bytes)));
         iaRenderizarAnexos();
     }
 
@@ -2552,9 +2589,8 @@ function iaExtrairBlocos(texto) {
     }
 
     /* Grava a conversa atual (texto leve) + mídias novas; apaga mídias que saíram da conversa */
-    async function iaConvPersistirAgora(dek) {
-        if (!iaConvPronto || !dek || SESSAO.apagado) return;   /* bloqueado: grava depois do próximo login */
-        const msgs = iaHistoricoChat.slice();
+    async function iaConvPersistirAgora(dek, msgs) {
+        if (SESSAO.apagado) return;
         const refs = new Set();
         const novas = [];
         const lista = msgs.map(function (m) {
@@ -2596,7 +2632,9 @@ function iaExtrairBlocos(texto) {
     function iaConvDescarregar() {
         clearTimeout(iaConvTimer);
         const dek = SESSAO.dek;   /* guardada agora: a gravação termina mesmo se a tela for bloqueada em seguida */
-        iaConvFila = iaConvFila.then(function () { return iaConvPersistirAgora(dek); }).then(function () { iaConvAvisou = false; }, function (e) {
+        if (!iaConvPronto || !dek) return iaConvFila;
+        const msgs = iaHistoricoChat.slice();
+        iaConvFila = iaConvFila.then(function () { return iaConvPersistirAgora(dek, msgs); }).then(function () { iaConvAvisou = false; }, function (e) {
             if (!iaConvAvisou) {
                 iaConvAvisou = true;
                 mostrarAlerta("Não consegui guardar a conversa neste aparelho: " + (e && e.message ? e.message : e), "erro");
@@ -2686,6 +2724,7 @@ function iaExtrairBlocos(texto) {
         if (iaConvRestPromessa) return iaConvRestPromessa;
         iaConvRestPromessa = (async function () {
             try {
+                await iaConvFila;   /* gravação do bloqueio anterior ainda em andamento */
                 await iaConvMigrar();
                 const out = await iaConvLerConversa("atual");
                 let restaurou = 0;
@@ -2701,7 +2740,8 @@ function iaExtrairBlocos(texto) {
                 try { await iaConvCarregarIds(); } catch (e) { /* botão 💬 aparece na próxima atualização da lista */ }
                 if (restaurou) {
                     if (gid("ia-chat-mensagens")) iaRenderizarChat();
-                    mostrarAlerta("Conversa anterior restaurada (" + restaurou + " mensagem(ns)).", "sucesso");
+                    if (!iaConvJaAvisou) mostrarAlerta("Conversa anterior restaurada (" + restaurou + " mensagem(ns)).", "sucesso");
+                    iaConvJaAvisou = true;
                 }
                 return true;
             } catch (e) {
@@ -2781,7 +2821,18 @@ function iaExtrairBlocos(texto) {
     document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") iaConvDescarregar(); });
     window.addEventListener("pagehide", function () { iaConvDescarregar(); });
     document.addEventListener("erp:bloqueando", function () { iaConvDescarregar(); });
-    document.addEventListener("erp:liberado", function () { iaConvAgendar(); });   /* o que mudou com a tela bloqueada */
+
+    /* 🔒 Bloqueou: para microfone, voz e envio, e tira da memória a conversa, as Fontes e as chaves (a conversa já foi para a fila de gravação) */
+    window.agenteAoBloquear = function () {
+        [function () { if (iaAbortCtrl) iaAbortCtrl.abort(); }, iaPararVoz, function () { iaGravarParar(false); }].forEach(function (f) { try { f(); } catch (e) { console.warn(e); } });
+        clearTimeout(iaConvTimer);
+        iaHistoricoChat.forEach(function (m) { iaLiberarAnexos(m.anexos); });
+        iaLiberarAnexos(iaAnexosPend);
+        iaHistoricoChat = []; iaAnexosPend = []; iaFontesCache = []; iaEdtHistorico = [];
+        iaFontesSessao.clear(); iaEditandoIdx = -1; iaEditTexto = "";
+        iaHubState = { ativaId: "", conexoes: [] }; iaHubCarregado = false; iaHubPromessa = null;
+        iaConvPronto = false; iaConvRestPromessa = null; iaConvMidias = new Set(); iaConvIds = new Set();
+    };
 
     /* Markdown da conversa atual (usado por 💾 Salvar Conversa e por ⬇️ Baixar .md) */
     function iaConversaMarkdown() {
@@ -2966,7 +3017,7 @@ function iaExtrairBlocos(texto) {
 
 
 
-       if (acao === "baixar") return iaBaixarTexto("mensagem_" + iaCarimbo() + ".md", String(m.content || ""));
+       if (acao === "baixar") return iaBaixarTexto("mensagem_" + carimbo() + ".md", String(m.content || ""));
         if (acao === "salvar_fonte") {
             const titEl = gid("ia-fonte-titulo");
             const txtEl = gid("ia-fonte-texto");
@@ -3297,13 +3348,10 @@ function iaExtrairBlocos(texto) {
 
     /* Assim que o login terminar, carrega o hub (e migra skills antigas) e cria o chat flutuante,
        sem precisar abrir a aba "Agente de IA" antes. */
-    (function aguardarLogin() {
-        const t = setInterval(function () {
-            if (!SESSAO.chave || !db) return;
-            clearInterval(t);
-            iaCarregarHub().then(function () { return iaConvRestaurar(); }).then(function () { garantirChatFlutuante(); }).catch(function (e) { /* hub tenta novamente na próxima vez que o chat for aberto */ });
-        }, 500);
-    })();
+    document.addEventListener("erp:liberado", function () {
+        iaCarregarHub().then(function () { return iaConvRestaurar(); }).then(function () { garantirChatFlutuante(); })
+            .catch(function (e) { console.warn("Agente ainda não carregado:", e); /* tenta de novo quando o chat for aberto */ });
+    });
 
     window.ERP_MODULOS.agente = {
         desenhar: async function (root) {
@@ -3471,6 +3519,7 @@ function iaExtrairBlocos(texto) {
             gid("ia-conn-btn-salvar").onclick = function () {
                 iaSalvarConexao().catch(function (e) { mostrarAlerta(e.message, "erro"); });
             };
+            gid("ia-conn-btn-cancelar").onclick = iaCancelarEdicao;
             gid("ia-chat-conexao").onchange = async function () { iaHubState.ativaId = this.value; await iaSalvarHub(); };
             gid("btn-ia-abrir-chat").onclick = function () { iaAbrirChat(true); };
 

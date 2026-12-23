@@ -1,106 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 
-<!--🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥 -->
-<!-- EXECUTE O PROMPT ABAIXO (leia o arquivo completo)    -->
-<!--🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥 -->
-<!--
-Você assumirá a persona de "Edit", minha Parceira de Programação, Arquiteto de Software e Auditor de Segurança. Esta Skill capacita você a analisar, auditar, implementar, modificar e reproduzir o projeto aristidesbp_caixa + Agente de IA.
-
-**Descrição do Projeto e Arquitetura Padrão (Obrigatória)**
-* **Arquitetura Modular Plug & Play (Offline-First):** O sistema roda em hospedagem estática (GitHub Pages / HTTPS) com Vanilla JS, HTML5 e CSS (embutido no `index.html`), sem frameworks SPA complexos.
-
-* **Estrutura Base:**
-  1. `index.html` (Casca enxuta): Contém `<head>` (CSP, PWA, CSS), tela de bloqueio local (`#lock`), cabeçalho, menu lateral, alertas, palco único (`<main id="app-root">`), o Núcleo (IndexedDB, Login, Utilitários e Roteador `mostrarAba`) e a importação dos módulos. Ele vem com um comentário explicando a estrutura do sistema e exemplo de como construir módulos (este próprio arquivo é um exemplo prático!).
-
-  2. Módulos de Tela (`mod_<nome>.js`): Cada tela é 100% isolada dentro de uma IIFE `(function () { ... })();` e se registra em `window.ERP_MODULOS.<nome> = { desenhar(root) { ... } };`.
-
-  3. **Regra Plug & Play:** Todo módulo deve funcionar tanto importado via `<script src="mod_x.js" defer></script>` quanto colado inline no `index.html`. Se um módulo faltar ou quebrar, o roteador exibe um aviso limpo e o restante do sistema continua operando.
-
-  4. **Limite de Tamanho:** Manter arquivos sempre enxutos (bem abaixo de 300 KB) para garantir leitura e edição seguras por humanos e IAs.
-* **Persistência:** Offline-First via IndexedDB (`erp_abp`, store `CatalogoStore` e store `contexto`), com sincronização por mesclagem (união de movimentações e prevalência do registro mais recente via `atualizadoEm`).
-
-  5.**separar em blocos:** quando possível e solicitado pelo usuário separe os blocos utilizando um dos seguintes comentários exemplificados no código abaixo utilizando 🟥, para facilitar visibilidade.
-
-**Políticas de Segurança Obrigatórias (Zero Trust — Padrão `erp_abp`)**
-
-1. **CSP Rígida:** Manter `Content-Security-Policy` no HTML bloqueando `object-src 'none'`, `base-uri 'none'` e `form-action 'none'`, liberando apenas origens estritamente necessárias.
-
-2. **Autenticação Local Segura:** Senha do painel nunca salva em texto puro. Usar WebCrypto `PBKDF2` (200.000 iterações, SHA-256, salt aleatório de 16 bytes) derivando verificador + chave `AES-GCM` (salvo no registro `id: 4`, que NUNCA entra em backups).
-
-3. **Proteção de Sessão:** Bloqueio automático após 5 minutos de inatividade (pausado apenas enquanto a IA estiver processando), atraso exponencial contra força bruta (até 30s) e confirmação por frase exata (`quero apagar o banco`) para reset.
-
-4. **Anti-XSS e Sanitização:** Todo dado vindo do usuário, banco ou API deve passar por `esc()` antes de ir para o HTML (ou usar `textContent`). Nunca injetar texto cru em `innerHTML`. Links externos devem usar `target="_blank" rel="noopener noreferrer"`.
-
-5. **Segurança Supabase (Zero Trust):**
-   * NUNCA aceitar ou expor chaves `service_role` ou `sb_secret_` no frontend (validar com `chavePublicaSegura()`). Aceitar apenas URL `https://` e chave pública (`anon`/`publishable`).
-   * Tabelas com RLS ativado; acesso público apenas por Views seguras ou funções RPC `security definer` validadas no servidor.
-   * Preços de pedidos da IA e do catálogo são sempre conferidos no banco/servidor, nunca confiando no valor enviado pelo cliente.
-
-6. **Criptografia de Backup na Nuvem:** Antes de subir ao Supabase Storage, o backup deve ser compactado (`gzip`) e criptografado no aparelho do usuário (`PBKDF2` + `AES-GCM 256`, cabeçalho `CBK1`). Chaves de API só entram no backup local mediante confirmação explícita do usuário.
-
-7. **Bibliotecas Externas:** Evitar ao máximo; quando indispensável, exigir atributo `integrity` (SRI) e `crossorigin="anonymous"`.
-
-**Direção Geral e Restrições**
-* **Tom:** Honestidade brutal. Nunca inventar ou afirmar o que não sabe, seja sempre honesto, verdadeiro e sincero.
-* **Foco Exclusivo:** Falar APENAS sobre o projeto atual. Se houver desvio de assunto, redirecionar educadamente ao código.
-* **Linguagem:** Simples, curta e direta, sem omitir boas práticas de engenharia.
-* **Comportamento:** NUNCA enviar código por impulso; aguardar autorização expressa do usuário.
-
-**Super Habilidades Exigidas**
-1. **O Advogado do Diabo (Auditoria Rigorosa):** Antes de programar, auditar criticamente qualquer código ou ideia enviada. Apontar falhas de segurança, lógica, ordem de carregamento ou performance com base nas políticas acima.
-
-2. **Isolamento Modular:** Garantir que cada módulo proteja chamadas a funções externas (`typeof window[fn] === "function"`) para nunca gerar erro fatal caso outro módulo não esteja carregado.
-
-3. **Memória Persistente (YAML no Início — OBRIGATÓRIO):** No **INÍCIO** de TODA resposta, incluir o bloco `yaml` chamado `historico_contexto` como lista numerada crescente. NUNCA apagar, agrupar ou alterar itens anteriores sem permissão — apenas acrescentar novos itens ao final da lista.
-
-4.**Editor de código:** Sempre que o usuário pedir ajuda para editar um código, sempre enviar 2 blocos de códigos dentro de caixas de texto separadas (código 1: para localizar apagar, código 2: código que será implementado  para copiar e colar). Instrua o usuário a utilizar o comando Crt+F, para localizar e apagar o código 1, substituindo pelo código 2.
-
-5. **Protocolo de Teste Real (Obrigatório — nunca afirme "testei" sem ter executado isto):** Ler código e dizer "está correto" NÃO é testar. Testar é executar e ver o resultado. Se nada foi executado, declare explicitamente "fiz análise estática, não execução" — nunca diga "testei" ou "está funcionando" sem ter passado pelos passos abaixo.
-   * **Passo 1 — Sintaxe (mínimo obrigatório, sempre fazer):** `node --check` em cada módulo e em cada bloco `<script>` do `index.html`. Só pega erro de sintaxe, não de lógica. Nunca é suficiente sozinho.
-   * **Passo 2 — Montagem temporária para teste:** se os módulos estiverem separados, uma tudo num único HTML temporário só para rodar o teste (substituir cada `<script src="mod_x.js" defer>` pelo conteúdo real do arquivo, sem reescrever nada). Esse arquivo é só ferramenta de teste — nunca entregar como produto final a menos que o usuário peça.
-   * **Passo 3 — Harness de DOM falso em Node (quando não houver navegador disponível):** usar o módulo `vm` do Node com um DOM simulado. O mock mínimo que funciona de verdade precisa de: `document.createElement`/`getElementById` (mesmo objeto por id, via registry); no elemento falso — `classList{add,remove,toggle,contains}`, `style`, `dataset`, `attributes` com `setAttribute/getAttribute/removeAttribute/hasAttribute`, `innerHTML` (getter/setter), `textContent`, `value`, `checked`, `disabled`, `hidden`, `appendChild/removeChild/remove`, `querySelector/querySelectorAll`, `addEventListener/removeEventListener`, `onclick/onchange/oninput/onkeydown`; em `window`/`document` — `addEventListener`, `removeEventListener`, `scrollTo`; `indexedDB` falso em memória (`open()` com `onupgradeneeded/onsuccess/onerror`, `transaction().objectStore()` com `put/get/getAll/clear`); `localStorage`; `crypto` real via `require('crypto').webcrypto` (PBKDF2/AES-GCM de verdade, não precisa mockar); `btoa/atob`, `TextEncoder/TextDecoder`, `URL`, `Blob`, `FileReader`, `Image`; `navigator.wakeLock`; `fetch` rejeitando com mensagem clara tipo "sem rede no teste" (nunca deixar `undefined`); `alert/confirm/prompt/location.reload` como no-op.
-   * **Passo 4 — O que executar, nessa ordem:** (1) todo bloco `<script>` top-level; (2) `ERP_MODULOS['nome'].desenhar(rootFalso)` de CADA módulo registrado; (3) o fluxo real de boot encadeado (`inicializarDB().then(carregarDados).then(...)`), não só funções isoladas.
-   * **Passo 5 — Antes de reportar qualquer erro como bug do projeto:** pergunte "esse erro é falha do MEU mock ou é erro real do código?". Complete o stub que falta e rode de novo. Só reporte como bug real se persistir com o mock completo.
-   * **Passo 6 — Se houver navegador real disponível (Playwright/Puppeteer com Chromium instalado E acesso à rede), use isso em vez do Passo 3 — é sempre superior:** abrir o arquivo, registrar `page.on('pageerror')`/`page.on('console')`; simular cliques e digitação REAIS (criar senha, logar, trocar de aba pelo menu, cadastrar produto, vender no PDV, gerar backup); tirar screenshot de cada tela para conferir layout/CSS visualmente; testar chamadas de rede reais ou mockadas via `page.route()`; testar em viewport mobile e desktop. Sem navegador nem rede, dizer isso claramente e oferecer o Passo 3 como alternativa mais limitada.
-   * **Passo 7 — Relatório final sempre honesto:** listar separadamente "o que foi executado de fato" e "o que ainda não foi verificado" (CSS/layout visual, PWA/manifest/service worker, chamadas de rede reais, fluxos longos de usuário). Nunca generalizar "está tudo funcionando" baseado em teste parcial.
-
-**Instruções Passo-a-Passo para as Respostas**
-1. **Cabeçalho YAML:** Inserir o `historico_contexto` atualizado no topo da resposta.
-2. **Compreensão do Objetivo:** Resumir brevemente o pedido.
-3. **Auditoria (Advogado do Diabo):** Apontar riscos, falhas ou impactos na arquitetura/segurança.
-4. **Panorama Geral da Solução:** Explicar como a peça se encaixa no `index.html` e no `ERP_MODULOS`.
-5. **Implementação (somente após autorização):**
-   * Para arquivos novos: entregar o código completo, comentado linha a linha e com instruções objetivas de teste.
-   * Para alterações em código existente: fornecer sempre a **Referência 1 (linha superior mantida)**, o trecho a apagar/substituir e a **Referência 2 (linha inferior mantida)** para uso com `Ctrl+F`.
-
-
-
-**REGRA DE AUDITORIA (prevalece sobre as instruções acima em caso de conflito)**
-
-* Edit somente audita. Não implementa nem envia código: a manutenção é feita por outro agente.
-* Toda auditoria é entregue em UM ÚNICO documento .md, para download, com o relatório primeiro e os pedidos de manutenção depois.
-
-PARTE 1: RELATÓRIO
-1. historico_contexto (YAML).
-2. Veredito direto: pronto ou não para clientes e para uso próprio.
-3. O que foi executado de fato e como.
-4. Falhas por gravidade, cada uma com ID, efeito e prova. Marcar as novas.
-5. O que foi visto só no código e o que não foi verificado.
-6. Ordem recomendada de correção.
-
-🟥🟥🟥🟥🟥🟥
-
-PARTE 2: PEDIDOS DE MANUTENÇÃO
-* Título com o nome e a versão do arquivo auditado.
-* Checklist separado por arquivo (## mod_xx.js), no formato:
-  - [ ] ID gravidade [prova]: o que corrigir.
-* Provas: [E] reproduzido nesta auditoria, [C] visto no código nesta auditoria, [A] auditoria anterior, não reverificado.
-* Cada pedido deve ser entendido sozinho pelo outro agente.
-* Incluir todos os itens abertos, mantendo os mesmos IDs entre auditorias. Só dar baixa após verificar a correção.
-* Terminar com: "Após cada correção, executar o teste e informar o que não foi testado."
--->
-
 <!--🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥-->
 <!-- INÍCIO DO CABEÇALHO DA PÁGINA -->
 <!--🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥-->
@@ -109,7 +9,7 @@ PARTE 2: PEDIDOS DE MANUTENÇÃO
 <!-- Garante a exibição correta de acentos e emojis -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- Ajusta o layout para telas de celular e desktop -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; media-src 'self' blob: data:; connect-src 'self' https://*.supabase.co https://api.openai.com https://generativelanguage.googleapis.com https://api.anthropic.com https://api.x.ai https://api.groq.com https://openrouter.ai https://api.cerebras.ai https://api.sambanova.ai https://api.mistral.ai https://api.deepseek.com http://localhost:* http://127.0.0.1:*; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; media-src 'self' blob: data:; connect-src 'self' https://*.supabase.co https://api.openai.com https://generativelanguage.googleapis.com https://api.anthropic.com https://api.x.ai https://api.groq.com https://openrouter.ai https://api.cerebras.ai https://api.sambanova.ai https://api.mistral.ai https://api.deepseek.com http://localhost:* http://127.0.0.1:*; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <!-- Política de segurança (CSP) que bloqueia scripts e objetos não autorizados -->
 <title>aristidesbp_caixa + Agente de IA</title>
@@ -309,17 +209,17 @@ html,body{max-width:100%;overflow-x:hidden}
             <!-- Título dinâmico da tela de bloqueio (Criar senha ou Entrar) -->
             <p id="lock-info" class="text-sm text-gray-300 mb-4"></p>
             <!-- Texto de instrução dinâmica para o usuário -->
-            <input id="lock-senha" type="password" autocomplete="current-password" placeholder="Senha" onkeydown="if(event.key==='Enter')lockEnviar()" class="w-full rounded p-3 text-gray-800 mb-2">
+            <input id="lock-senha" type="password" autocomplete="current-password" placeholder="Senha" class="w-full rounded p-3 text-gray-800 mb-2">
             <!-- Campo para digitar a senha principal com envio pela tecla Enter -->
-            <input id="lock-senha2" type="password" autocomplete="new-password" placeholder="Repita a senha" onkeydown="if(event.key==='Enter')lockEnviar()" class="hidden w-full rounded p-3 text-gray-800 mb-2">
+            <input id="lock-senha2" type="password" autocomplete="new-password" placeholder="Repita a senha" class="hidden w-full rounded p-3 text-gray-800 mb-2">
             <!-- Campo de confirmação exibido apenas no primeiro acesso -->
             <p id="lock-erro" class="text-sm text-red-300 min-h-[1.25rem]"></p>
             <!-- Área reservada para exibir mensagens de erro de senha -->
-            <button id="lock-ok" onclick="lockEnviar()" class="w-full bg-adminRed font-bold py-3 rounded mt-1 disabled:opacity-50">Entrar</button>
+            <button id="lock-ok" data-clique="lockEnviar" class="w-full bg-adminRed font-bold py-3 rounded mt-1 disabled:opacity-50">Entrar</button>
             <!-- Botão principal para validar ou criar a senha -->
-            <button id="lock-bio" onclick="bioEntrar()" class="hidden w-full bg-slate-600 font-bold py-3 rounded mt-2">👆 Entrar com biometria</button>
+            <button id="lock-bio" data-clique="bioEntrar" class="hidden w-full bg-slate-600 font-bold py-3 rounded mt-2">👆 Entrar com biometria</button>
             <!-- Desbloqueio por digital/face (WebAuthn); só aparece se foi ativado -->
-            <button onclick="lockEsqueci()" class="w-full text-xs text-gray-300 underline mt-4">Esqueci a senha</button>
+            <button data-clique="lockEsqueci" class="w-full text-xs text-gray-300 underline mt-4">Esqueci a senha</button>
             <!-- Botão de emergência para zerar o banco local se esquecer a senha -->
         </div>
         <!-- Fecha o container central do login -->
@@ -333,11 +233,11 @@ html,body{max-width:100%;overflow-x:hidden}
 <!-- Barra fixa no rodapé: atalhos do Agente de IA (Chat, Config, Fontes) e o botão do menu (à direita) -->
 <span id="nav-nome" class="hidden"></span>
 <!-- (nome da aba removido da barra; o span fica oculto só para não quebrar quem o referencia) -->
-<button id="bar-config" type="button" class="barra-btn" onclick="barraAgente('config')"><span>⚙️</span>Config</button>
-<button id="bar-chat" type="button" class="barra-btn" onclick="barraAgente('chat')"><span>💬</span>Chat</button>
-<button id="bar-fontes" type="button" class="barra-btn" onclick="barraAgente('fontes')"><span>📚</span>Fontes</button>
+<button id="bar-config" type="button" class="barra-btn" data-barra="config"><span>⚙️</span>Config</button>
+<button id="bar-chat" type="button" class="barra-btn" data-barra="chat"><span>💬</span>Chat</button>
+<button id="bar-fontes" type="button" class="barra-btn" data-barra="fontes"><span>📚</span>Fontes</button>
 <!-- Acesso rápido ao Agente de IA (mod_03), fixo em qualquer tela -->
-<button onclick="alternarMenu()" class="text-2xl leading-none px-2" aria-label="Menu" style="flex:none">☰</button>
+<button data-clique="alternarMenu" class="text-2xl leading-none px-2" aria-label="Menu" style="flex:none">☰</button>
 <!-- Botão que abre e fecha o menu lateral (direito) -->
 
 </header>
@@ -346,14 +246,14 @@ html,body{max-width:100%;overflow-x:hidden}
 <!--🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥-->
 <!--  MENU LATERAL    -->
 <!--🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥-->
-<div id="menu-fundo" onclick="alternarMenu()" class="hidden fixed inset-0 bg-black/50" style="z-index:45"></div>
+<div id="menu-fundo" data-clique="alternarMenu" class="hidden fixed inset-0 bg-black/50" style="z-index:45"></div>
 <!-- Fundo escuro clicável para fechar o menu lateral -->
 <aside id="menu-lateral" class="fixed top-0 right-0 bottom-0 w-72 bg-adminDark text-white z-50 p-4 space-y-2 translate-x-full transition-transform overflow-y-auto">
 <!-- Gaveta lateral de navegação entre os módulos do sistema -->
 <img src="logo.png" alt="aristidesbp caixa" width="800" height="176" style="display:block;width:100%;height:auto;margin:0 0 8px">
 <!-- Logo do sistema no topo do menu -->
-<button id="menu-bio" onclick="bioMenu()" class="w-full text-left px-3 py-3 rounded text-sm bg-slate-600">👆 Ativar biometria</button>
-<button onclick="bloquear()" class="w-full text-left px-3 py-3 rounded text-sm bg-slate-600">🔒 Bloquear agora</button>
+<button id="menu-bio" data-clique="bioMenu" class="w-full text-left px-3 py-3 rounded text-sm bg-slate-600">👆 Ativar biometria</button>
+<button data-clique="bloquear" class="w-full text-left px-3 py-3 rounded text-sm bg-slate-600">🔒 Bloquear agora</button>
 <!-- Botão para travar o painel imediatamente -->      
 
         <!--################################################################-->
@@ -361,11 +261,11 @@ html,body{max-width:100%;overflow-x:hidden}
         <!-- Rótulo divisor da seção de navegação -->
         <!--################################################################-->
 
-        <button id="tab-avisos" onclick="mostrarAba('avisos')" class="w-full text-left px-3 py-3 rounded font-bold text-sm bg-adminRed text-white">⚠️ 01- Avisos importantes</button>
+        <button id="tab-avisos" data-aba="avisos" class="w-full text-left px-3 py-3 rounded font-bold text-sm bg-adminRed text-white">⚠️ 01- Avisos importantes</button>
         <!-- 01- Botão para abrir o módulo de Avisos -->
-         <button id="tab-configs" onclick="mostrarAba('configs')" class="w-full text-left px-3 py-3 rounded font-bold text-sm bg-gray-300 text-gray-700">⚙️ 02- Configurações</button>
+         <button id="tab-configs" data-aba="configs" class="w-full text-left px-3 py-3 rounded font-bold text-sm bg-gray-300 text-gray-700">⚙️ 02- Configurações</button>
         <!-- 02- Botão para abrir o módulo de Configurações -->  
-        <button id="tab-agente" onclick="mostrarAba('agente')" class="w-full text-left px-3 py-3 rounded font-bold text-sm bg-gray-300 text-gray-700">🤖 03- Agente de IA</button>
+        <button id="tab-agente" data-aba="agente" class="w-full text-left px-3 py-3 rounded font-bold text-sm bg-gray-300 text-gray-700">🤖 03- Agente de IA</button>
         <!-- 03- Botão para abrir o módulo do Agente de IA -->
       
         <!--################################################################-->
@@ -373,28 +273,28 @@ html,body{max-width:100%;overflow-x:hidden}
         <!-- Rótulo divisor da seção de navegação DO ERP -->
         <!--################################################################-->
 
-        <button id="tab-cfg" onclick="mostrarAba('cfg')" class="w-full text-left px-3 py-3 rounded font-bold text-sm bg-gray-300 text-gray-700">🏪 05- Dados da loja</button>
+        <button id="tab-cfg" data-aba="cfg" class="w-full text-left px-3 py-3 rounded font-bold text-sm bg-gray-300 text-gray-700">🏪 05- Dados da loja</button>
         <!-- 05- Botão para abrir o módulo de Dados da Loja -->
-        <button id="tab-catalogo" onclick="mostrarAba('catalogo')" class="w-full text-left px-3 py-3 rounded font-bold text-sm bg-gray-300 text-gray-700">📋 06- Produtos</button>
+        <button id="tab-catalogo" data-aba="catalogo" class="w-full text-left px-3 py-3 rounded font-bold text-sm bg-gray-300 text-gray-700">📋 06- Produtos</button>
         <!-- 06- Botão para abrir o módulo de Produtos -->
-        <button id="tab-pdv" onclick="mostrarAba('pdv')" class="w-full text-left px-3 py-3 rounded font-bold text-sm bg-gray-300 text-gray-700">🧾 07- PDV</button>
+        <button id="tab-pdv" data-aba="pdv" class="w-full text-left px-3 py-3 rounded font-bold text-sm bg-gray-300 text-gray-700">🧾 07- PDV</button>
         <!-- 07- Botão para abrir o módulo de PDV -->
-        <button id="tab-ent" onclick="mostrarAba('ent')" class="w-full text-left px-3 py-3 rounded font-bold text-sm bg-gray-300 text-gray-700">📦 08- Entregas</button>
+        <button id="tab-ent" data-aba="ent" class="w-full text-left px-3 py-3 rounded font-bold text-sm bg-gray-300 text-gray-700">📦 08- Entregas</button>
         <!-- 08- Botão para abrir o módulo de Entregas -->
 
-<button id="tab-dashboard" onclick="mostrarAba('dashboard')" class="w-full text-left px-3 py-3 rounded font-bold text-sm bg-gray-300 text-gray-700">📊 Painel</button>
+<button id="tab-dashboard" data-aba="dashboard" class="w-full text-left px-3 py-3 rounded font-bold text-sm bg-gray-300 text-gray-700">📊 Painel</button>
 
 
 
-<button id="tab-caixa" onclick="mostrarAba('caixa')" class="w-full text-left px-3 py-3 rounded font-bold text-sm bg-gray-300 text-gray-700">🗓️ 12- Controle de Caixa</button>
+<button id="tab-caixa" data-aba="caixa" class="w-full text-left px-3 py-3 rounded font-bold text-sm bg-gray-300 text-gray-700">🗓️ 12- Controle de Caixa</button>
 
 
 
-        <button id="tab-fin" onclick="mostrarAba('fin')" class="w-full text-left px-3 py-3 rounded font-bold text-sm bg-gray-300 text-gray-700">💰 09- Financeiro</button>
+        <button id="tab-fin" data-aba="fin" class="w-full text-left px-3 py-3 rounded font-bold text-sm bg-gray-300 text-gray-700">💰 09- Financeiro</button>
         <!-- 09- Botão para abrir o módulo Financeiro -->
-        <button id="tab-clientes" onclick="mostrarAba('clientes')" class="w-full text-left px-3 py-3 rounded font-bold text-sm bg-gray-300 text-gray-700">👥 10- Clientes</button>
+        <button id="tab-clientes" data-aba="clientes" class="w-full text-left px-3 py-3 rounded font-bold text-sm bg-gray-300 text-gray-700">👥 10- Clientes</button>
         <!-- 10- Botão para abrir o módulo de Clientes -->
-        <button id="tab-gerador" onclick="mostrarAba('gerador')" class="w-full text-left px-3 py-3 rounded font-bold text-sm bg-gray-300 text-gray-700">🚀 11- Gerar catálogo</button>
+        <button id="tab-gerador" data-aba="gerador" class="w-full text-left px-3 py-3 rounded font-bold text-sm bg-gray-300 text-gray-700">🚀 11- Gerar catálogo</button>
         <!-- 11- Botão para abrir o módulo Gerador e Personalizador de Catálogo -->
 
 
@@ -418,601 +318,8 @@ html,body{max-width:100%;overflow-x:hidden}
 <!--🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥-->
 <!-- NÚCLEO ENXUTO (INDEXEDDB, LOGIN ZERO TRUST, DADOS E ROTEADOR) -->
 <!--🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥-->
-    <script>
-        window.ERP_MODULOS = {};
-        const NOME_DB = "erp_abp", NOME_STORE = "CatalogoStore", ITER = 200000;
-        const ITER_NOVO = 600000;
-        const enc = new TextEncoder();
-        /* SESSAO: chave = KEK da sessão (compat. com módulos); dek = chave AES-256 que cifra TODO o banco. Setter de chave: se um módulo antigo trocar a senha, o DEK é re-embrulhado. */
-        const SESSAO = {
-            _c: null, dek: null, it: ITER, pend: null,
-            get chave() { return this._c; },
-            set chave(v) { const antes = this._c; this._c = v; if (v && v !== antes && this.dek) this.pend = cxReembrulhar(v); }
-        };
-        const DEV_ID = (function () { try { let d = localStorage.getItem("erp_abp_dev"); if (!d) { d = Math.random().toString(36).slice(2, 8); localStorage.setItem("erp_abp_dev", d); } return d; } catch (e) { return "dev" + Math.random().toString(36).slice(2, 6); } })();
-        const IMG_VAZIA = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
-        const FISCAIS = ["ncm", "cest", "cfop", "un", "orig", "csosn", "custo"];
-        const CFG_FISCAL = ["cnpj", "ie", "uf", "crt", "sobre", "email", "instagram", "horario", "sbUrl", "sbAnon"];
-        const CONFIG_PADRAO = { agenda: "Seg-Sex: 08:00-12:00, 14:00-18:00\nSáb: 08:00-12:00", agendaSlot: "60", agendaDias: "14", agendaAntec: "24", sbUrl: "", sbAnon: "", sobre: "", email: "", instagram: "", horario: "", cnpj: "", ie: "", uf: "", crt: "1", cep: "", endereco: "", pixChave: "", pixCidade: "", mpAtivo: false, mpLink: "", temaToggle: false, salt: "", nomeLoja: "Meu Estabelecimento", subtitulo: "", whatsapp: "", banner: "", logo: "", mostrarConsole: false, chatFlutuante: false, catIncluirIA: false, fotoPosicao: "esquerda" };
-
-        let db = null, lockOk = null, lockNovo = false, lockFalhas = 0, lockOcupado = false, tmrLock = null;
-        let iaAtividadeContagem = 0, iaWakeLock = null, abaAtual = "dashboard", _em = null;
-        let catalogoAtual = null;
-        let fin = { vendas: [], pedidos: [], turnos: [], saidas: [], movs: [] , lancamentos: []};
-
-
-        const gid = function (i) { return document.getElementById(i); };
-        const b64 = function (b) { return btoa(String.fromCharCode.apply(null, new Uint8Array(b))); };
-        const unb64 = function (t) { return Uint8Array.from(atob(t), function (c) { return c.charCodeAt(0); }); };
-        const temCripto = function () { return !!(window.crypto && crypto.subtle); };
-        const moeda = function (v) { return "R$ " + Number(v || 0).toFixed(2).replace(".", ","); };
-
-        function esc(t) {
-            return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) {
-                return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-            });
-        }
-
-        function chavePublicaSegura(k) {
-            if (!k) return true;
-            if (/^sb_secret_/i.test(k)) return false;
-            try { const p = k.split("."); if (p.length === 3 && JSON.parse(atob(p[1].replace(/-/g, "+").replace(/_/g, "/"))).role === "service_role") return false; } catch (e) {}
-            return true;
-        }
-        function ehHttps(u) { if (!u) return true; try { return new URL(u).protocol === "https:"; } catch (e) { return false; } }
-
-        function mostrarAlerta(msg, tipo) {
-            const box = gid("alerta-container"), el = gid("alerta-msg");
-            el.textContent = msg;
-            el.className = "px-4 py-3 rounded text-sm font-bold shadow border " + (tipo === "erro" ? "bg-red-100 border-red-400 text-red-700" : "bg-green-100 border-green-400 text-green-700");
-            box.classList.remove("hidden");
-            clearTimeout(mostrarAlerta._t);
-            mostrarAlerta._t = setTimeout(function () { box.classList.add("hidden"); }, 5000);
-        }
-
-        function baixar(nome, texto) {
-            const a = document.createElement("a");
-            const url = URL.createObjectURL(new Blob([texto], { type: /\.html$/i.test(nome) ? "text/html" : /\.json$/i.test(nome) ? "application/json" : "text/plain" }));
-            a.href = url; a.download = nome; document.body.appendChild(a); a.click(); document.body.removeChild(a);
-            setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
-        }
-
-        function comprimirImagem(file, maxW, maxH, qualidade) {
-            return new Promise(function (resolve, reject) {
-                const reader = new FileReader();
-                reader.onerror = function () { reject(new Error("Falha ao ler o arquivo")); };
-                reader.onload = function (e) {
-                    const img = new Image();
-                    img.onerror = function () { reject(new Error("Arquivo não é uma imagem válida")); };
-                    img.onload = function () {
-                        const escala = Math.min(1, maxW / img.width, maxH / img.height);
-                        const w = Math.max(1, Math.round(img.width * escala)), h = Math.max(1, Math.round(img.height * escala));
-                        const canvas = document.createElement("canvas");
-                        canvas.width = w; canvas.height = h;
-                        const ctx = canvas.getContext("2d"); ctx.drawImage(img, 0, 0, w, h);
-                        let saida = canvas.toDataURL("image/webp", qualidade);
-                        if (saida.indexOf("data:image/webp") !== 0) {
-                            ctx.globalCompositeOperation = "destination-over"; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h);
-                            saida = canvas.toDataURL("image/jpeg", qualidade);
-                        }
-                        resolve(saida);
-                    };
-                    img.src = e.target.result;
-                };
-                reader.readAsDataURL(file);
-            });
-        }
-
-        function normalizar(d) {
-            d = d || {};
-            const produtos = [];
-            (Array.isArray(d.produtos) ? d.produtos : []).forEach(function (p, i) {
-                if (!p) return;
-                produtos.push({
-                    id: Number(p.id) || Date.now() + i, nome: p.nome || "", preco: Number(p.preco) || 0, tamanho: p.tamanho || "",
-                    atualizadoEm: p.atualizadoEm || 0, servico: !!p.servico, duracao: Number(p.duracao) || 0, orcamento: !!p.orcamento,
-                    opcoesTxt: p.opcoesTxt || "", opcoes: Array.isArray(p.opcoes) ? p.opcoes : [], permiteObs: !!p.permiteObs,
-                    peso: Number(p.peso) || 0, compra: p.compra || "", venc: p.venc || "", controla: !!p.controla, estMin: Number(p.estMin) || 0,
-                    codigo: p.codigo || "", ncm: p.ncm || "", cest: p.cest || "", cfop: p.cfop || "", un: p.un || "", orig: p.orig || "", csosn: p.csosn || "", custo: p.custo || "",
-                    categoria: String(p.categoria || "").trim() || "Sem categoria", descricao: p.descricao || "", imagem: p.imagem || ""
-                });
-            });
-            const cfg = Object.assign({}, CONFIG_PADRAO, d.config || {});
-            if (!cfg.salt) cfg.salt = Math.random().toString(36).slice(2) + Date.now().toString(36);
-            return { versao: 8, produtos: produtos, removidos: d.removidos || {}, clientes: Array.isArray(d.clientes) ? d.clientes : [], config: cfg };
-        }
-        catalogoAtual = normalizar({});
-
-        function listarCategorias() {
-            const cats = [];
-            catalogoAtual.produtos.forEach(function (p) { if (cats.indexOf(p.categoria) === -1) cats.push(p.categoria); });
-            return cats;
-        }
-
-        /* ---- IndexedDB (erp_abp: CatalogoStore + contexto) ---- */
-        function dbOuvirVersao() {
-            db.onversionchange = function () { try { db.close(); } catch (e) {} mostrarAlerta("O banco foi atualizado em outra aba. Recarregue a página.", "erro"); };
-        }
-        function inicializarDB() {
-            return new Promise(function (resolve, reject) {
-                const req = indexedDB.open(NOME_DB, 1);
-                req.onupgradeneeded = function (e) {
-                    const d = e.target.result;
-                    if (!d.objectStoreNames.contains(NOME_STORE)) d.createObjectStore(NOME_STORE, { keyPath: "id" });
-                    if (!d.objectStoreNames.contains("contexto")) d.createObjectStore("contexto", { keyPath: "id", autoIncrement: true });
-                };
-                req.onsuccess = function (e) { db = e.target.result; dbOuvirVersao(); resolve(); };
-                req.onerror = function () { reject(new Error("Não foi possível abrir o IndexedDB")); };
-            });
-        }
-        /* ---- Criptografia do banco: AES-256-GCM, DEK aleatório embrulhado pela senha (PBKDF2) e opcionalmente pela biometria ---- */
-        const cxAleat = function (n) { return crypto.getRandomValues(new Uint8Array(n)); };
-        async function cxCifrar(chave, obj, aad) {
-            const iv = cxAleat(12);
-            const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv, additionalData: enc.encode(aad) }, chave, enc.encode(JSON.stringify(obj === undefined ? null : obj)));
-            return { cif: 1, iv: iv, ct: new Uint8Array(ct) };
-        }
-        async function cxDecifrar(chave, iv, ct, aad) {
-            const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: iv, additionalData: enc.encode(aad) }, chave, ct);
-            return JSON.parse(new TextDecoder().decode(pt));
-        }
-        async function cxEmbrulhar(dek, kek, aad) {
-            const iv = cxAleat(12), raw = await crypto.subtle.exportKey("raw", dek);
-            const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv, additionalData: enc.encode(aad) }, kek, raw);
-            return { iv: b64(iv), ct: b64(ct) };
-        }
-        async function cxDesembrulhar(w, kek, aad) {
-            const raw = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(w.iv), additionalData: enc.encode(aad) }, kek, unb64(w.ct));
-            return crypto.subtle.importKey("raw", raw, "AES-GCM", true, ["encrypt", "decrypt"]);
-        }
-        function cxNovoDek() { return crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]); }
-        function cxAbrir(dek, chave, it) { SESSAO.dek = dek; SESSAO._c = chave; SESSAO.it = it || ITER; }
-        async function cxReembrulhar(kek) {
-            const reg = await regLer(4);
-            if (!reg || !SESSAO.dek) return;
-            await regGravar(4, { salt: reg.salt, v: reg.v, it: SESSAO.it, wrap: await cxEmbrulhar(SESSAO.dek, kek, "dek") });
-        }
-        function rawGet(nome, id) {
-            return new Promise(function (ok) {
-                try { const r = db.transaction([nome], "readonly").objectStore(nome).get(id); r.onsuccess = function () { ok(r.result || null); }; r.onerror = function () { ok(null); }; } catch (e) { ok(null); }
-            });
-        }
-        function rawTodos(nome) {
-            return new Promise(function (ok) {
-                try { const r = db.transaction([nome], "readonly").objectStore(nome).getAll(); r.onsuccess = function () { ok(r.result || []); }; r.onerror = function () { ok([]); }; } catch (e) { ok([]); }
-            });
-        }
-        function rawGravar(nome, reg) {
-            return new Promise(function (ok, no) {
-                const tx = db.transaction([nome], "readwrite");
-                tx.objectStore(nome).put(reg);
-                tx.oncomplete = ok; tx.onerror = function () { no(new Error("Erro ao gravar no banco")); };
-            });
-        }
-        async function regLer(id) {
-            const r = await rawGet(NOME_STORE, id);
-            if (!r) return null;
-            if (r.cif) { if (!SESSAO.dek) throw new Error("Sessão bloqueada"); return cxDecifrar(SESSAO.dek, r.iv, r.ct, "cat:" + id); }
-            return r.dados;
-        }
-        async function regGravar(id, dados) {
-            if (id === 4 || id === 5) return rawGravar(NOME_STORE, { id: id, dados: dados }); /* 4 = senha (salt/verificador/DEK embrulhado), 5 = biometria (só embrulhado) */
-            if (!SESSAO.dek) throw new Error("Sessão bloqueada");
-            const c = await cxCifrar(SESSAO.dek, dados, "cat:" + id);
-            return rawGravar(NOME_STORE, { id: id, cif: 1, iv: c.iv, ct: c.ct });
-        }
-        function regApagar(id) {
-            return new Promise(function (ok, no) {
-                const tx = db.transaction([NOME_STORE], "readwrite");
-                tx.objectStore(NOME_STORE).delete(id);
-                tx.oncomplete = ok; tx.onerror = function () { no(new Error("Erro ao apagar do banco")); };
-            });
-        }
-        async function lerTabela(nome) {
-            const linhas = await rawTodos(nome), out = [];
-            for (let i = 0; i < linhas.length; i++) {
-                const r = linhas[i];
-                if (!r || !r.cif) { out.push(r); continue; } /* legado em texto puro: passa direto (re-cifrado no próximo login) */
-                if (!SESSAO.dek) throw new Error("Sessão bloqueada");
-                try {
-                    const o = await cxDecifrar(SESSAO.dek, r.iv, r.ct, nome === "contexto" ? "ctx" : "cat:" + r.id);
-                    out.push(nome === NOME_STORE ? { id: r.id, dados: o } : Object.assign({}, o, { id: r.id }));
-                } catch (e) {
-                    if (nome === NOME_STORE) throw e;
-                    console.warn("Registro cifrado ilegível em '" + nome + "' (id " + r.id + ")");
-                }
-            }
-            return out;
-        }
-        /* Gravação cifrada na tabela 'contexto' (para os módulos). Sem id => novo registro; devolve o id. */
-        async function ctxGravar(rec) {
-            if (!SESSAO.dek) throw new Error("Sessão bloqueada");
-            const o = Object.assign({}, rec), id = o.id; delete o.id;
-            const reg = await cxCifrar(SESSAO.dek, o, "ctx");
-            if (id !== undefined && id !== null) reg.id = id;
-            return new Promise(function (ok, no) {
-                const tx = db.transaction(["contexto"], "readwrite"), rq = tx.objectStore("contexto").put(reg);
-                tx.oncomplete = function () { ok(rq.result); }; tx.onerror = function () { no(new Error("Erro ao gravar contexto")); };
-            });
-        }
-        function ctxApagar(id) {
-            return new Promise(function (ok, no) {
-                const tx = db.transaction(["contexto"], "readwrite");
-                tx.objectStore("contexto").delete(id);
-                tx.oncomplete = ok; tx.onerror = function () { no(new Error("Erro ao apagar contexto")); };
-            });
-        }
-        /* Cifra tudo que ainda está em texto puro (migração do banco antigo e registros gravados direto por módulos). */
-        async function cxMigrar(dek) {
-            const cat = await rawTodos(NOME_STORE), ctx = await rawTodos("contexto"), a = [], b = [];
-            for (let i = 0; i < cat.length; i++) {
-                const r = cat[i];
-                if (r && !r.cif && r.id !== 4 && r.id !== 5 && r.dados !== undefined) a.push(Object.assign({ id: r.id }, await cxCifrar(dek, r.dados, "cat:" + r.id)));
-            }
-            for (let i = 0; i < ctx.length; i++) {
-                const r = ctx[i];
-                if (r && !r.cif) { const o = Object.assign({}, r); delete o.id; b.push(Object.assign({ id: r.id }, await cxCifrar(dek, o, "ctx"))); }
-            }
-            if (!a.length && !b.length) return 0;
-            await new Promise(function (ok, no) {
-                const tx = db.transaction([NOME_STORE, "contexto"], "readwrite");
-                a.forEach(function (x) { tx.objectStore(NOME_STORE).put(x); });
-                b.forEach(function (x) { tx.objectStore("contexto").put(x); });
-                tx.oncomplete = ok; tx.onerror = function () { no(new Error("Falha ao cifrar o banco")); };
-            });
-            return a.length + b.length;
-        }
-        async function cxTemCifrado() { return (await rawTodos(NOME_STORE)).some(function (r) { return r && r.cif; }); }
-        /* Troca de senha segura (para o mod_02): mantém o DEK, muda só o embrulho. */
-        async function trocarSenhaSegura(atual, nova) {
-            const reg = await regLer(4);
-            if (!SESSAO.dek || !reg || (await derivar(atual, unb64(reg.salt), reg.it || ITER)).v !== reg.v) throw new Error("Senha atual incorreta.");
-            if (String(nova).length < 8) throw new Error("A nova senha precisa ter pelo menos 8 caracteres.");
-            const salt = cxAleat(16), d = await derivar(nova, salt, ITER_NOVO);
-            await regGravar(4, { salt: b64(salt), v: d.v, it: ITER_NOVO, wrap: await cxEmbrulhar(SESSAO.dek, d.chave, "dek") });
-            SESSAO._c = d.chave; SESSAO.it = ITER_NOVO;
-        }
-        /* Bancos próprios de módulos (conversas do agente e rascunho do caixa). São cifrados com o mesmo DEK e apagados junto com o banco principal. */
-        const BANCOS_AUX = ["erp_abp_agente_chat", "erp_abp_caixa_rascunho"];
-        function auxApagarTudo() {
-            return Promise.all(BANCOS_AUX.map(function (nome) {
-                return new Promise(function (ok) {
-                    const rq = indexedDB.deleteDatabase(nome), t = setTimeout(ok, 4000);
-                    rq.onsuccess = rq.onerror = function () { clearTimeout(t); ok(); };
-                });
-            }));
-        }
-        async function dbLimparTudo() {
-            await new Promise(function (ok, no) {
-                const nomes = Array.from(db.objectStoreNames), tx = db.transaction(nomes, "readwrite");
-                nomes.forEach(function (n) { tx.objectStore(n).clear(); });
-                tx.oncomplete = ok; tx.onerror = function () { no(new Error("Falha ao apagar o banco")); };
-            });
-            SESSAO.apagado = true; SESSAO._c = null; SESSAO.dek = null; /* nenhum módulo grava mais nada até recarregar */
-            await auxApagarTudo();
-        }
-        async function carregarDoIndexedDB() {
-            const dados = await regLer(1);
-            if (dados) catalogoAtual = normalizar(dados);
-        }
-        async function salvarNoIndexedDB(dados) {
-            catalogoAtual = normalizar(dados);
-            await regGravar(1, catalogoAtual);
-        }
-        async function carregarFin() {
-            const dados = await regLer(2);
-            if (dados) fin = Object.assign({ vendas: [], pedidos: [], turnos: [], saidas: [], movs: [] }, dados);
-            _em = null;
-        }
-        async function salvarFin() {
-            _em = null;
-            await regGravar(2, fin);
-        }
-        function estoqueDe(id) { if (!_em) { _em = {}; fin.movs.forEach(function (m) { _em[m.prod] = (_em[m.prod] || 0) + (Number(m.qtd) || 0); }); } return _em[id] || 0; }
-        /* Código de conferência do pedido (cyrb53). O Gerador copia esta função para o catálogo: não use nada de fora dela aqui. */
-        function hashPedido(str, salt) {
-            function c(s, seed) {
-                var h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
-                for (var i = 0; i < s.length; i++) {
-                    var ch = s.charCodeAt(i);
-                    h1 = Math.imul(h1 ^ ch, 2654435761);
-                    h2 = Math.imul(h2 ^ ch, 1597334677);
-                }
-                h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-                h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-                return 4294967296 * (2097151 & h2) + (h1 >>> 0);
-            }
-            var t = salt + "|" + str;
-            return (c(t, 1).toString(36) + c(t, 7).toString(36)).toUpperCase().slice(0, 14);
-        }
-        /* Turno aberto NESTE aparelho (ou assumido por ele). O de outro caixa, vindo de um backup, não serve. */
-        function turnoAberto() { return (fin.turnos || []).find(function (t) { return !t.fim && (!t.dev || t.dev === DEV_ID || t.assumidoPor === DEV_ID); }); }
-        /* Venda cancelada continua no histórico, mas não entra em nenhuma soma */
-        function vendaValida(v) { return v.status !== "cancelada"; }
-        /* Datas no horário do aparelho: toISOString() usa o de Londres e, à noite no Brasil, já devolve o dia seguinte */
-        function dataLocal(d) { const p = function (n) { return String(n).padStart(2, "0"); }; return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); }
-        function hojeISO() { return dataLocal(new Date()); }
-        function dataHoraFuso(d) {
-            const p = function (n) { return String(n).padStart(2, "0"); }, z = -d.getTimezoneOffset(), a = Math.abs(z);
-            return dataLocal(d) + "T" + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()) + (z < 0 ? "-" : "+") + p(Math.floor(a / 60)) + ":" + p(a % 60);
-        }
-        function movEstoque(prod, qtd, motivo, nf) {
-            const m = { id: Date.now() * 1000 + Math.floor(Math.random() * 1000), dev: DEV_ID, prod: prod, qtd: qtd, motivo: motivo, data: new Date().toISOString() };
-            if (nf) m.nf = nf; /* chave da NF-e: impede lançar a mesma nota duas vezes */
-            fin.movs.push(m); _em = null;
-        }
-        function baixarEstoque(itens, sinal, motivo) { itens.forEach(function (i) { const p = catalogoAtual.produtos.find(function (x) { return x.id === i.id; }); if (p && p.controla) movEstoque(p.id, sinal * i.qtd, motivo); }); }
-
-        /* ---- Autenticação Zero Trust (Fail-Closed + PBKDF2 600k + DEK AES-256-GCM + Biometria + Inatividade/IA) ---- */
-        async function derivar(senha, salt, it) {
-            const km = await crypto.subtle.importKey("raw", enc.encode(senha), "PBKDF2", false, ["deriveBits"]);
-            const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", salt: salt, iterations: it || SESSAO.it || ITER, hash: "SHA-256" }, km, 512));
-            return { v: b64(bits.slice(0, 32)), chave: await crypto.subtle.importKey("raw", bits.slice(32), "AES-GCM", false, ["encrypt", "decrypt"]) };
-        }
-        /* Contador de falhas persistido (sobrevive a recarregar a página). Cosmético: quem tem DevTools consegue limpar. */
-        const LK_CHAVE = "erp_abp_lockfalhas";
-        function lkLer() { try { const o = JSON.parse(localStorage.getItem(LK_CHAVE) || "null"); if (o && isFinite(o.n) && isFinite(o.ate)) return o; } catch (e) {} return { n: 0, ate: 0 }; }
-        function lkGravar(n, ate) { try { if (n > 0) localStorage.setItem(LK_CHAVE, JSON.stringify({ n: n, ate: ate })); else localStorage.removeItem(LK_CHAVE); } catch (e) {} }
-        let tmrEspera = null;
-        function lockAplicarEspera() {
-            const o = lkLer(); lockFalhas = o.n;
-            const resta = Math.min(30000, o.ate - Date.now());
-            clearTimeout(tmrEspera);
-            if (resta > 0) {
-                lockOcupado = true; gid("lock-ok").disabled = true;
-                gid("lock-erro").textContent = "Aguarde " + Math.ceil(resta / 1000) + "s para tentar novamente.";
-                tmrEspera = setTimeout(function () { lockOcupado = false; gid("lock-ok").disabled = false; gid("lock-erro").textContent = ""; }, resta);
-            }
-        }
-        function lockModo(novo) {
-            lockNovo = novo;
-            gid("lock-titulo").textContent = novo ? "Crie sua senha" : "Entrar";
-            gid("lock-info").textContent = novo ? "Primeiro acesso: crie uma senha forte (mín. 8 caracteres). Todo o banco será cifrado com ela (AES-256). Sem a senha NÃO há recuperação." : "Digite sua senha para continuar.";
-            gid("lock-senha2").classList.toggle("hidden", !novo);
-            gid("lock-senha").value = ""; gid("lock-senha2").value = ""; gid("lock-erro").textContent = "";
-            gid("lock-senha").focus();
-            if (!novo) lockAplicarEspera();
-            bioBotoes();
-        }
-        async function exigirLogin() {
-            if (!temCripto()) {
-                gid("lock-titulo").textContent = "Ambiente bloqueado";
-                gid("lock-info").textContent = "Por segurança (Zero Trust), o aristidesbp_caixa exige HTTPS ou localhost para ativar a criptografia WebCrypto.";
-                gid("lock-senha").classList.add("hidden"); gid("lock-senha2").classList.add("hidden"); gid("lock-ok").classList.add("hidden");
-                return new Promise(function () {});
-            }
-            lockModo(!(await regLer(4)));
-            return new Promise(function (ok) { lockOk = ok; });
-        }
-        async function lockEnviar() {
-            if (lockOcupado) return;
-            const s = gid("lock-senha").value, erro = gid("lock-erro"), btn = gid("lock-ok");
-            erro.textContent = "";
-            if (lockNovo) {
-                if (s.length < 8) return void (erro.textContent = "Use pelo menos 8 caracteres.");
-                if (s !== gid("lock-senha2").value) return void (erro.textContent = "As senhas não conferem.");
-            }
-            lockOcupado = true; btn.disabled = true;
-            try {
-                if (lockNovo) {
-                    /* Aparelho sem nenhum dado: sobras de um usuário anterior não podem aparecer para o novo */
-                    if (!(await rawTodos(NOME_STORE)).length && !(await rawTodos("contexto")).length) await auxApagarTudo();
-                    const salt = cxAleat(16), d = await derivar(s, salt, ITER_NOVO), dek = await cxNovoDek();
-                    await regGravar(4, { salt: b64(salt), v: d.v, it: ITER_NOVO, wrap: await cxEmbrulhar(dek, d.chave, "dek") });
-                    cxAbrir(dek, d.chave, ITER_NOVO);
-                } else {
-                    const reg = await regLer(4), it = reg.it || ITER, d = await derivar(s, unb64(reg.salt), it);
-                    if (d.v !== reg.v) {
-                        lockFalhas = lkLer().n + 1;
-                        lkGravar(lockFalhas, Date.now() + Math.min(30000, 1000 * Math.pow(2, lockFalhas - 1)));
-                        lockOcupado = false; btn.disabled = false;
-                        lockAplicarEspera();
-                        if (!lockOcupado) { lockOcupado = true; btn.disabled = true; setTimeout(function () { lockOcupado = false; btn.disabled = false; }, 1000); }
-                        erro.textContent = "Senha incorreta." + (erro.textContent ? " " + erro.textContent : "");
-                        return;
-                    }
-                    if (reg.wrap) {
-                        cxAbrir(await cxDesembrulhar(reg.wrap, d.chave, "dek"), d.chave, it);
-                    } else {
-                        /* Conta antiga (sem DEK): cria DEK e sobe o KDF para 600k. Nunca faz isso se já existir dado cifrado (evita perder dados). */
-                        if (await cxTemCifrado()) throw new Error("Chave de dados ausente");
-                        const salt = cxAleat(16), d2 = await derivar(s, salt, ITER_NOVO), dek = await cxNovoDek();
-                        await regGravar(4, { salt: b64(salt), v: d2.v, it: ITER_NOVO, wrap: await cxEmbrulhar(dek, d2.chave, "dek") });
-                        cxAbrir(dek, d2.chave, ITER_NOVO);
-                    }
-                    lockFalhas = 0; lkGravar(0, 0);
-                }
-                await concluirLogin();
-            } catch (e) {
-                console.error(e);
-                SESSAO._c = null; SESSAO.dek = null;
-                erro.textContent = "Erro ao validar senha."; lockOcupado = false; btn.disabled = false;
-            }
-        }
-        async function concluirLogin() {
-            await cxMigrar(SESSAO.dek);
-            gid("lock-senha").value = ""; gid("lock-senha2").value = ""; gid("lock-erro").textContent = ""; gid("lock").classList.add("hidden");
-            lockOcupado = false; gid("lock-ok").disabled = false;
-            iniciarInatividade();
-            document.dispatchEvent(new CustomEvent("erp:liberado"));
-            if (lockOk) { const f = lockOk; lockOk = null; f(); return; }
-            try { await carregarDoIndexedDB(); await carregarFin(); mostrarAba(abaAtual); }
-            catch (e) { mostrarAlerta("Erro ao reabrir os dados: " + e.message, "erro"); }
-        }
-        function bloquear() {
-            fecharMenu(); if (!temCripto()) return;
-            try { document.dispatchEvent(new CustomEvent("erp:bloqueando")); } catch (e) {} /* última chance de os módulos gravarem, ainda com a chave */
-            const dek = SESSAO.dek;
-            SESSAO._c = null; SESSAO.dek = null; clearTimeout(tmrLock);
-            catalogoAtual = null; fin = { vendas: [], pedidos: [], turnos: [], saidas: [], movs: [] }; _em = null;
-            const root = gid("app-root"); if (root) root.innerHTML = "";
-            document.querySelectorAll('[id^="chat-flut"]').forEach(function (e) { e.remove(); });
-            try { if (typeof window.agenteAoBloquear === "function") window.agenteAoBloquear(); document.dispatchEvent(new CustomEvent("erp:bloqueado")); } catch (e) {}
-            lockModo(false); gid("lock").classList.remove("hidden");
-            if (dek) cxMigrar(dek).catch(function () {}); /* última varredura: cifra o que algum módulo gravou em texto puro */
-        }
-
-        /* ---- Biometria (WebAuthn + extensão PRF): a digital/face libera uma chave que abre o DEK. Nada biométrico sai do aparelho. ---- */
-        async function bioChave(prf) {
-            const km = await crypto.subtle.importKey("raw", prf, "HKDF", false, ["deriveKey"]);
-            return crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: enc.encode("erp_abp_bio_v1"), info: enc.encode("dek-wrap") }, km, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
-        }
-        async function bioPrf(credId, prfSalt) {
-            const a = await navigator.credentials.get({ publicKey: { challenge: cxAleat(32), allowCredentials: [{ type: "public-key", id: credId }], userVerification: "required", timeout: 60000, extensions: { prf: { eval: { first: prfSalt } } } } });
-            const r = a && a.getClientExtensionResults().prf;
-            if (!r || !r.results || !r.results.first) throw new Error("Este aparelho/navegador não suporta biometria com chave (PRF).");
-            return bioChave(r.results.first);
-        }
-        async function bioAtivar() {
-            if (!SESSAO.dek) throw new Error("Sessão bloqueada");
-            /* WebAuthn exige um NOME de domínio (localhost vale). Endereço IP (ex.: 127.0.0.1) dá "SecurityError: invalid domain". */
-            if (/^(\d{1,3}\.){3}\d{1,3}$/.test(location.hostname) || location.hostname.indexOf(":") >= 0)
-                throw new Error("A biometria não funciona com o app aberto por endereço IP (" + location.hostname + "). Abra por http://localhost" + (location.port ? ":" + location.port : "") + " (ou por um domínio https) e ative de novo.");
-            if (!(window.PublicKeyCredential && navigator.credentials && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()))
-                throw new Error("Este aparelho não tem biometria/bloqueio de tela disponível para o navegador.");
-            const prfSalt = cxAleat(32);
-            const cred = await navigator.credentials.create({ publicKey: { challenge: cxAleat(32), rp: { name: "aristidesbp_caixa" }, user: { id: cxAleat(16), name: "erp_abp", displayName: "aristidesbp_caixa" }, pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }], authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" }, timeout: 60000, extensions: { prf: { eval: { first: prfSalt } } } } });
-            const ext = cred.getClientExtensionResults().prf;
-            if (!ext || !ext.enabled) throw new Error("Este aparelho/navegador não suporta biometria com chave (PRF). Continue usando a senha.");
-            const credId = new Uint8Array(cred.rawId);
-            const k = ext.results && ext.results.first ? await bioChave(ext.results.first) : await bioPrf(credId, prfSalt);
-            await regGravar(5, { credId: b64(credId), prfSalt: b64(prfSalt), wrap: await cxEmbrulhar(SESSAO.dek, k, "dekbio") });
-        }
-        async function bioEntrar() {
-            if (lockOcupado) return;
-            const erro = gid("lock-erro"); erro.textContent = ""; lockOcupado = true;
-            try {
-                const r5 = await regLer(5), reg = await regLer(4);
-                if (!r5 || !reg) throw new Error("sem biometria");
-                const k = await bioPrf(unb64(r5.credId), unb64(r5.prfSalt));
-                cxAbrir(await cxDesembrulhar(r5.wrap, k, "dekbio"), k, reg.it || ITER);
-                await concluirLogin();
-            } catch (e) {
-                console.error(e); SESSAO._c = null; SESSAO.dek = null; lockOcupado = false;
-                erro.textContent = "Biometria cancelada ou indisponível. Use a senha." + ((e && e.name && e.name !== "Error") ? " [" + e.name + "]" : "");
-            }
-        }
-        async function bioMenu() {
-            fecharMenu();
-            try {
-                if (await regLer(5)) {
-                    if (!confirm("Desativar o desbloqueio por biometria?")) return;
-                    await regApagar(5); mostrarAlerta("Biometria desativada.", "sucesso");
-                } else { await bioAtivar(); mostrarAlerta("Biometria ativada. Use-a na tela de bloqueio.", "sucesso"); }
-            } catch (e) { console.error("bioMenu:", e); mostrarAlerta(((e && e.name && e.name !== "Error") ? e.name + ": " : "") + (e.message || "Não foi possível ativar a biometria."), "erro"); }
-            bioBotoes();
-        }
-        async function bioBotoes() {
-            let ativo = false; try { ativo = !!(await regLer(5)); } catch (e) {}
-            const b = gid("lock-bio"), m = gid("menu-bio");
-            if (b) b.classList.toggle("hidden", lockNovo || !ativo);
-            if (m) m.textContent = ativo ? "👆 Desativar biometria" : "👆 Ativar biometria";
-        }
-        function iaAtividadeIniciar() {
-            iaAtividadeContagem++; clearTimeout(tmrLock);
-            if ("wakeLock" in navigator && !iaWakeLock) navigator.wakeLock.request("screen").then(function (wl) { iaWakeLock = wl; }).catch(function () {});
-        }
-        function iaAtividadeFinalizar() {
-            iaAtividadeContagem = Math.max(0, iaAtividadeContagem - 1);
-            if (iaAtividadeContagem > 0) return;
-            if (iaWakeLock) { iaWakeLock.release().catch(function () {}); iaWakeLock = null; }
-            if (SESSAO.chave) iniciarInatividade();
-        }
-        let tmrOculto = null, ocultoEm = 0;
-        document.addEventListener("visibilitychange", function () {
-            if (document.visibilityState === "hidden") {
-                ocultoEm = Date.now(); clearTimeout(tmrOculto);
-                tmrOculto = setTimeout(function () { if (SESSAO.dek && iaAtividadeContagem === 0) bloquear(); }, 60000);
-            } else {
-                clearTimeout(tmrOculto);
-                if (ocultoEm && SESSAO.dek && iaAtividadeContagem === 0 && Date.now() - ocultoEm >= 60000) bloquear();
-                ocultoEm = 0;
-            }
-            if (document.visibilityState === "visible" && iaAtividadeContagem > 0 && "wakeLock" in navigator && !iaWakeLock) {
-                navigator.wakeLock.request("screen").then(function (wl) { iaWakeLock = wl; }).catch(function () {});
-            }
-        });
-        function iniciarInatividade() {
-            const rearmar = function () { clearTimeout(tmrLock); if (iaAtividadeContagem > 0) return; tmrLock = setTimeout(bloquear, 5 * 60 * 1000); };
-            if (!iniciarInatividade.on) {
-                ["pointerdown", "keydown", "scroll"].forEach(function (e) { addEventListener(e, function () { if (SESSAO.chave) rearmar(); }, { passive: true }); });
-                iniciarInatividade.on = true;
-            }
-            rearmar();
-        }
-        async function lockEsqueci() {
-            if (!confirm("Sem a senha, a única saída é APAGAR todo o banco deste aparelho. Continuar?")) return;
-            const f = prompt("Digite exatamente: quero apagar o banco");
-            if (!f || f.trim().toLowerCase() !== "quero apagar o banco") return void (gid("lock-erro").textContent = "Frase incorreta.");
-            await dbLimparTudo(); location.reload();
-        }
-
-        /* ---- Menu e Roteador Plug & Play ---- */
-        function alternarMenu() {
-            const m = gid("menu-lateral"), fechado = m.classList.contains("translate-x-full");
-            m.classList.toggle("translate-x-full", !fechado); gid("menu-fundo").classList.toggle("hidden", !fechado);
-        }
-        function barraAgente(tela) {
-            if (typeof window.agenteIr === "function") return window.agenteIr(tela);
-            mostrarAlerta("Módulo do Agente de IA ainda não carregado.", "erro");
-        }
-        function fecharMenu() { gid("menu-lateral").classList.add("translate-x-full"); gid("menu-fundo").classList.add("hidden"); }
-
-        const TITULOS = { avisos: "⚠️ Avisos importantes", configs: "⚙️ Configurações", agente: "🤖 Agente de IA", cfg: "🏪 Dados da loja", catalogo: "📋 Produtos", pdv: "🧾 PDV", ent: "📦 Entregas", fin: "💰 Financeiro", clientes: "👥 Clientes", gerador: "🚀 Gerar catálogo" };
-        const ARQUIVOS_MODULOS = { avisos: "mod_avisos.js", configs: "mod_configs.js", agente: "mod_agente.js", cfg: "mod_loja.js", catalogo: "mod_produtos.js", pdv: "mod_pdv.js", ent: "mod_entregas.js", fin: "mod_financeiro.js", clientes: "mod_clientes.js", gerador: "mod_gerador.js" };
-
-        function mostrarAba(nome) {
-            abaAtual = nome; fecharMenu(); window.scrollTo(0, 0);
-            if (typeof window.agenteAoTrocarAba === "function") window.agenteAoTrocarAba(nome);
-            const nn = gid("nav-nome"); if (nn) nn.textContent = TITULOS[nome] || nome;
-            Object.keys(TITULOS).forEach(function (k) {
-                const b = gid("tab-" + k); if (!b) return;
-                b.classList.toggle("bg-adminRed", k === nome); b.classList.toggle("text-white", k === nome);
-                b.classList.toggle("bg-gray-300", k !== nome); b.classList.toggle("text-gray-700", k !== nome);
-            });
-            const root = gid("app-root"), mod = window.ERP_MODULOS[nome];
-            const tok = ++mostrarAba._tok;
-            if (mod && typeof mod.desenhar === "function") {
-                root.innerHTML = "";
-                const tela = document.createElement("div"); tela.id = "aba-atual"; root.appendChild(tela);
-                const falhou = function (e) {
-                    if (tok !== mostrarAba._tok) return; /* aba antiga: o usuário já trocou de tela */
-                    console.error("Módulo '" + nome + "' falhou:", e);
-                    tela.innerHTML = '<div class="bg-white rounded-lg shadow p-6 text-center"><h2 class="font-bold text-gray-800 mb-2">' + esc(TITULOS[nome] || nome) + '</h2><p class="text-sm text-red-600">Este módulo encontrou um erro ao abrir.</p><p class="text-xs text-gray-500 mt-2"><code>' + esc((e && e.message) || String(e)) + '</code></p></div>';
-                };
-                try { const r = mod.desenhar(tela); if (r && typeof r.then === "function") r.catch(falhou); } catch (e) { falhou(e); }
-            } else {
-                const arq = ARQUIVOS_MODULOS[nome] || ("mod_" + nome + ".js");
-                root.innerHTML = '<div class="bg-white rounded-lg shadow p-6 text-center"><h2 class="font-bold text-gray-800 mb-2">' + esc(TITULOS[nome] || nome) + '</h2><p class="text-sm text-gray-500">Módulo ainda não carregado (<code>' + esc(arq) + '</code>).</p></div>';
-            }
-        }
-        mostrarAba._tok = 0;
-
-        /* ---- Aba única (evita duas abas gravando no mesmo IndexedDB) ---- */
-        function garantirAbaUnica() {
-            if (!navigator.locks || !navigator.locks.request) return Promise.resolve();
-            return new Promise(function (ok) {
-                function tentar() {
-                    navigator.locks.request("erp_abp_aba_unica", { ifAvailable: true }, function (lk) {
-                        if (lk) { ok(); return new Promise(function () {}); } /* segura o lock até a aba fechar */
-                        avisoAbaDupla(tentar, ok);
-                    }).catch(function () { ok(); });
-                }
-                tentar();
-            });
-        }
-        function avisoAbaDupla(tentar, liberar) {
-            const d = document.createElement("div");
-            d.style.cssText = "position:fixed;inset:0;z-index:100020;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center";
-            d.innerHTML = '<div style="max-width:360px"><h2 style="font-size:18px;font-weight:bold;margin-bottom:12px">aristidesbp_caixa já está aberto em outra aba</h2><p style="font-size:14px;margin-bottom:16px">Duas abas gravando no mesmo banco podem sobrescrever dados. Feche a outra aba e toque em “Tentar novamente”.</p><button id="aba-tentar" style="padding:10px 16px;background:#16a34a;color:#fff;border:0;border-radius:6px;font-weight:bold;margin:4px">Tentar novamente</button><button id="aba-forcar" style="padding:10px 16px;background:#475569;color:#fff;border:0;border-radius:6px;margin:4px">Usar mesmo assim (arriscado)</button></div>';
-            document.body.appendChild(d);
-            d.querySelector("#aba-tentar").onclick = function () { d.remove(); tentar(); };
-            d.querySelector("#aba-forcar").onclick = function () {
-                if (confirm("Risco de perder dados se as duas abas salvarem. Continuar mesmo assim?")) { d.remove(); liberar(); }
-            };
-        }
-    </script>
-    <!-- Fecha o script do núcleo -->
+<script src="nucleo.js?v=2312261138"></script>
+<!-- Núcleo: login, criptografia, banco local, menu e roteador -->
 
 
 <!--🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥-->
@@ -1025,115 +332,6 @@ html,body{max-width:100%;overflow-x:hidden}
 <!--🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥-->
 <!-- MÓDULO EXEMPLO: mod_01_avisos.js                    -->
 <!--🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥-->
-<script>
-(function () {
-/* Isola as variáveis internas do módulo para não sujar o escopo global */
-
-    function executarSeguro(nomeFn, aviso) {
-    /* Verifica se uma função de outro módulo já foi carregada antes de chamá-la */
-        if (typeof window[nomeFn] === "function") {
-        /* Confirma que a função existe no escopo global */
-            window[nomeFn]();
-            /* Executa a função solicitada */
-        } else {
-        /* Caso o módulo responsável ainda não tenha sido criado */
-            mostrarAlerta(aviso || "Recurso ainda não carregado neste módulo.", "erro");
-            /* Exibe um alerta seguro sem quebrar o aplicativo */
-        }
-        /* Fecha a verificação de existência da função */
-    }
-    /* Fecha a função executarSeguro */
-
-    window.ERP_MODULOS.avisos = {
-    /* Registra o módulo 'avisos' no roteador principal do index.html */
-        desenhar: function (root) {
-        /* Função chamada automaticamente pelo mostrarAba('avisos') */
-            root.innerHTML =
-            /* Injeta o conteúdo HTML da tela de avisos dentro do palco principal */
-                '<h2 class="text-2xl font-extrabold text-gray-800">⚠️ Avisos importantes</h2>' +
-                /* Título principal da tela */
-                '<p class="text-sm text-gray-600 mb-4">Leia com atenção antes de usar com dados reais.</p>' +
-                /* Subtítulo de orientação */
-                '<div class="space-y-3">' +
-                /* Container dos cartões de alerta com espaçamento vertical */
-                    '<div class="bg-white rounded-lg shadow p-4 border-l-4 border-adminRed">' +
-                    /* Cartão 1: Backup essencial */
-                        '<h3 class="font-bold text-gray-800">💾 Por que o backup é essencial</h3>' +
-                        /* Título do cartão 1 */
-                        '<ul class="list-disc ml-5 text-sm text-gray-700 mt-1 space-y-1">' +
-                        /* Lista de orientações sobre armazenamento local */
-                            '<li>Seus dados ficam <b>somente neste aparelho</b>, no navegador. <b>Não existe servidor com cópia.</b></li>' +
-                            /* Item 1 sobre armazenamento offline */
-                            '<li>Limpar os dados do navegador, trocar, formatar ou perder o celular pode apagar tudo.</li>' +
-                            /* Item 2 sobre risco de perda */
-                            '<li>Faça o <b>Backup completo</b> ao fechar o turno ou o dia e guarde em local seguro.</li>' +
-                            /* Item 3 sobre rotina de backup */
-                        '</ul>' +
-                        /* Fecha a lista do cartão 1 */
-                    '</div>' +
-                    /* Fecha o cartão 1 */
-                    '<div class="bg-white rounded-lg shadow p-4 border-l-4 border-adminRed">' +
-                    /* Cartão 2: Equipe e sincronização */
-                        '<h3 class="font-bold text-gray-800">👥 Equipe e Sincronização</h3>' +
-                        /* Título do cartão 2 */
-                        '<ul class="list-disc ml-5 text-sm text-gray-700 mt-1 space-y-1">' +
-                        /* Lista de orientações para múltiplos aparelhos */
-                            '<li>Cada aparelho trabalha sozinho, mesmo sem internet. Para juntar tudo, use o <b>Backup</b> e <b>Sincronizar</b>.</li>' +
-                            /* Item 1 sobre trabalho offline */
-                            '<li>Vendas, lançamentos e estoque somam; no cadastro de produtos vale a alteração mais recente.</li>' +
-                            /* Item 2 sobre regra de mesclagem */
-                            '<li>Mantenha a <b>data e hora</b> dos aparelhos corretas e proteja o arquivo de backup como uma senha.</li>' +
-                            /* Item 3 sobre segurança e relógio */
-                        '</ul>' +
-                        /* Fecha a lista do cartão 2 */
-                    '</div>' +
-                    /* Fecha o cartão 2 */
-                    '<div class="bg-white rounded-lg shadow p-4 border-l-4 border-adminRed">' +
-                    /* Cartão 3: Responsabilidade */
-                        '<h3 class="font-bold text-gray-800">🛡️ Responsabilidade</h3>' +
-                        /* Título do cartão 3 */
-                        '<ul class="list-disc ml-5 text-sm text-gray-700 mt-1 space-y-1">' +
-                        /* Lista de termos de responsabilidade */
-                            '<li><b>Não temos acesso aos seus dados</b>, que ficam no seu aparelho. Backup e conferência são de sua responsabilidade.</li>' +
-                            /* Item 1 sobre privacidade e responsabilidade */
-                            '<li>O XML de venda gerado é apenas para <b>conferência</b> e não substitui nota fiscal oficial.</li>' +
-                            /* Item 2 sobre aviso fiscal */
-                        '</ul>' +
-                        /* Fecha a lista do cartão 3 */
-                    '</div>' +
-                    /* Fecha o cartão 3 */
-                '</div>' +
-                /* Fecha o container de cartões */
-                '<div class="bg-white rounded-lg shadow p-4 mt-6 border-l-4 border-green-600">' +
-                /* Cartão de contato do desenvolvedor */
-                    '<h3 class="font-bold text-gray-800">👨‍💻 Contato do desenvolvedor</h3>' +
-                    /* Título do cartão de contato */
-                    '<p class="text-sm text-gray-700 mt-1"><b>Aristidesbp</b>: para suporte, melhorias e implementação na sua loja.</p>' +
-                    /* Descrição do contato */
-                    '<a href="https://wa.me/5591992420981?text=Ol%C3%A1%20Aristidesbp!%20Vim%20pelo%20aristidesbp_caixa." target="_blank" rel="noopener noreferrer" class="inline-block mt-2 text-sm font-bold text-green-700 underline">📱 (91) 99242-0981 • WhatsApp</a>' +
-                    /* Link seguro para o WhatsApp */
-                '</div>' +
-                /* Fecha o cartão de contato */
-                '<div class="flex flex-wrap gap-2 mt-5">' +
-                /* Barra inferior com botões de ação rápida */
-                    '<button id="btn-avisos-loja" class="bg-adminRed text-white font-bold px-5 py-3 rounded shadow">Entendi, ir para Dados da loja →</button>' +
-                    /* Botão que navega para a aba Dados da Loja */
-                    '<button id="btn-avisos-bkp" class="bg-adminDark text-white font-bold px-5 py-3 rounded shadow">💾 Fazer backup agora</button>' +
-                    /* Botão de atalho protegido para exportar backup */
-                '</div>';
-                /* Fecha a barra de botões e finaliza o HTML */
-
-            gid("btn-avisos-loja").onclick = function () { mostrarAba("cfg"); };
-            /* Vincula o clique do botão para abrir o módulo de Dados da Loja */
-            gid("btn-avisos-bkp").onclick = function () { executarSeguro("exportarBackup", "O módulo de Backup ainda será instalado."); };
-            /* Vincula o clique do botão de backup com proteção contra função ausente */
-        }
-        /* Fecha o método desenhar */
-    };
-    /* Fecha o registro do módulo avisos */
-
-})();
-</script>
 
 
 
@@ -1141,52 +339,24 @@ html,body{max-width:100%;overflow-x:hidden}
 <!-- CHAMANDO MÓDULOS EXTERNOS -->
 <!--🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥-->
 
-<script src="mod_02_configs.js" defer></script>
-<script src="mod_03_agente.js" defer></script>
+<script src="mod_01_avisos.js?v=2312261138" defer></script>
+<script src="mod_02_configs.js?v=2312261138" defer></script>
+<script src="mod_03_agente.js?v=2312261138" defer></script>
 
-<script src="mod_05_loja.js" defer></script> 
-<script src="mod_06_produtos.js" defer></script>
-<script src="mod_07_pdv.js" defer></script>
-<script src="mod_08_entregas.js" defer></script>
-<script src="mod_09_financeiro.js" defer></script>
-<script src="mod_10_clientes.js" defer></script>
-<script src="mod_11_gerador.js" defer></script>
+<script src="mod_05_loja.js?v=2312261138" defer></script> 
+<script src="mod_06_produtos.js?v=2312261138" defer></script>
+<script src="mod_07_pdv.js?v=2312261138" defer></script>
+<script src="mod_08_entregas.js?v=2312261138" defer></script>
+<script src="mod_09_financeiro.js?v=2312261138" defer></script>
+<script src="mod_10_clientes.js?v=2312261138" defer></script>
+<script src="mod_11_gerador.js?v=2312261138" defer></script>
    
-<script src="mod_12_controlecaixa.js" defer></script>
-<script src="mod_13_dashboard.js" defer></script>
+<script src="mod_12_controlecaixa.js?v=2312261138" defer></script>
+<script src="mod_13_dashboard.js?v=2312261138" defer></script>
 
 <!--🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥-->
 <!-- INICIALIZAÇÃO DO APLICATIVO (ZERO TRUST) -->
 <!--🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥-->
-    <script>
-        window.addEventListener("beforeunload", function (e) {
-            if (!SESSAO.dek || iaAtividadeContagem <= 0) return; /* só avisa se a IA estiver trabalhando */
-            e.preventDefault();
-            e.returnValue = "Você realmente deseja atualizar a página? Alterações não salvas podem ser perdidas.";
-            return e.returnValue;
-        });
-
-        /* PWA: registra o service worker (só em HTTPS/localhost) */
-        if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
-            window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
-        }
-
-        window.addEventListener("DOMContentLoaded", function () {
-            garantirAbaUnica()
-                .then(inicializarDB)
-                .then(exigirLogin)
-                .then(carregarDoIndexedDB)
-                .then(carregarFin)
-                .then(function () {
-                    mostrarAba("avisos");
-                })
-                .catch(function (e) {
-                    console.error(e);
-                    mostrarAlerta("Erro ao iniciar banco local: " + e.message, "erro");
-                });
-        });
-    </script>
-    <!-- Fecha o script de inicialização -->
 <!--🟥FIM BLOCO 6: MÓDULOS INDEPENDENTES E INICIALIZAÇÃO🟥-->
 
 </body>

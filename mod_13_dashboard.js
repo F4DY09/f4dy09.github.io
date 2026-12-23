@@ -73,12 +73,6 @@
         return partes.length ? partes.join(" | ") : "Nada vencido ou vencendo nos próximos 7 dias.";
     }
 
-    function fmtData(iso) {
-        if (!iso) return "";
-        const p = iso.split("-");
-        return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : iso;
-    }
-
     /* Produtos com estoque baixo (mesmo espírito da validade). Recebe
        'obterEstoque' como função em vez de chamar estoqueDe() direto
        aqui dentro, pra dar pra testar sem precisar simular fin.movs. */

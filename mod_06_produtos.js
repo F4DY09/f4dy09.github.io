@@ -273,7 +273,7 @@
         }
 
         const novo = {
-            id: idInput ? parseInt(idInput, 10) : Date.now(),
+            id: idInput ? parseInt(idInput, 10) : novoId(),
             nome: nome,
             categoria: categoria,
             descricao: gid("prod-descricao").value.trim(),
@@ -396,7 +396,7 @@
         if (!nfDados || nfDados.salva) return; /* toque duplo no botão */
         nfDados.salva = true;
         const cat = gid("nf-cat").value.trim() || "Importados NF-e";
-        let novos = 0, atual = 0, n = 0;
+        let novos = 0, atual = 0;
         nfDados.linhas.forEach(function (l, i) {
             if (!gid("nf-" + i + "-ok").checked) return;
             const v = function (k) { return gid("nf-" + i + "-" + k).value.trim(); };
@@ -405,7 +405,7 @@
             let p = catalogoAtual.produtos.find(function (x) { return x.codigo && x.codigo === cod; });
             if (p) { Object.assign(p, campos); atual++; }
             else {
-                p = Object.assign({ id: Date.now() + n++, categoria: cat, descricao: "Fornecedor: " + nfDados.forn + " • NF " + nfDados.nota, imagem: "", tamanho: "", codigo: cod, cest: l.cest, orig: l.orig, cfop: "", csosn: "", estMin: 0 }, campos);
+                p = Object.assign({ id: novoId(), categoria: cat, descricao: "Fornecedor: " + nfDados.forn + " • NF " + nfDados.nota, imagem: "", tamanho: "", codigo: cod, cest: l.cest, orig: l.orig, cfop: "", csosn: "", estMin: 0 }, campos);
                 catalogoAtual.produtos.push(p); novos++;
             }
             if (qtd) movEstoque(p.id, qtd, "NF-e " + nfDados.nota, nfDados.chave);

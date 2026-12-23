@@ -19,11 +19,6 @@
         return parseFloat(String(x || "0").replace(/\./g, "").replace(",", ".")) || 0;
     }
 
-    function fmtTel(d) {
-        d = String(d || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
-        return d.length >= 10 ? "(" + d.slice(0, 2) + ") " + d.slice(2, d.length - 4) + "-" + d.slice(-4) : d;
-    }
-
     /* 🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥 */
     /* BLOCO 2: CLIENTES (INTEGRAÇÃO SEGURA)        */
     /* 🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥 */
@@ -33,7 +28,7 @@
         let c = (dig.length >= 10 && catalogoAtual.clientes.find(function (k) { return k.telefone && k.telefone.slice(-10) === dig.slice(-10); })) ||
             catalogoAtual.clientes.find(function (k) { return nm(k.nome) === nm(x.cliente) && k.cep && k.cep === x.cep; });
         if (!c) {
-            c = { id: Date.now(), nome: (x.cliente || "Cliente").slice(0, 80), telefone: dig.length >= 10 ? dig : "", endereco: x.endereco || "", cep: x.cep || "", email: "", obs: "", criadoEm: new Date().toISOString(), atualizadoEm: Date.now() };
+            c = { id: novoId(), nome: (x.cliente || "Cliente").slice(0, 80), telefone: dig.length >= 10 ? dig : "", endereco: x.endereco || "", cep: x.cep || "", email: "", obs: "", criadoEm: new Date().toISOString(), atualizadoEm: Date.now() };
             catalogoAtual.clientes.push(c);
         } else {
             if (dig.length >= 10 && !c.telefone) c.telefone = dig;
@@ -56,7 +51,7 @@
             return (dig.length >= 10 && k.telefone && k.telefone.slice(-10) === dig.slice(-10)) || k.nome.toLowerCase() === nome.toLowerCase();
         });
         if (!c) {
-            c = { id: Date.now(), nome: (/[a-zA-ZÀ-ú]/.test(nome) ? nome : "Cliente " + fmtTel(dig)).slice(0, 80), telefone: dig.length >= 10 ? dig : "", endereco: "", cep: "", email: "", obs: "", criadoEm: new Date().toISOString(), atualizadoEm: Date.now() };
+            c = { id: novoId(), nome: (/[a-zA-ZÀ-ú]/.test(nome) ? nome : "Cliente " + fmtTel(dig)).slice(0, 80), telefone: dig.length >= 10 ? dig : "", endereco: "", cep: "", email: "", obs: "", criadoEm: new Date().toISOString(), atualizadoEm: Date.now() };
             catalogoAtual.clientes.push(c);
             await salvarNoIndexedDB(catalogoAtual);
         }
@@ -326,7 +321,7 @@
             const cliId = await clientePdv();
             const w = pdvPeso();
             fin.vendas.push({
-                id: Date.now(), dev: DEV_ID, turno: t.id, clienteId: cliId, data: new Date().toISOString(),
+                id: novoId(), dev: DEV_ID, turno: t.id, clienteId: cliId, data: new Date().toISOString(),
                 itens: pdv.itens.map(function (i) { return { id: i.id, nome: i.nome, preco: i.preco, qtd: i.qtd }; }), total: total, forma: forma, recebido: rec,
                 troco: Math.round((rec - total) * 100) / 100,
                 peso: w.real === null ? null : { esperado: w.esperado, real: w.real, ok: Math.abs(w.real - w.esperado) <= w.tol }
@@ -351,7 +346,7 @@
         if (!t) return mostrarAlerta("Abra um turno no Financeiro.", "erro");
         if (!(v > 0)) return mostrarAlerta("Informe o valor da sangria.", "erro");
         fin.saidas.push({
-            id: Date.now(), dev: DEV_ID, turno: t.id, data: new Date().toISOString(),
+            id: novoId(), dev: DEV_ID, turno: t.id, data: new Date().toISOString(),
             valor: v, motivo: gid("sang-motivo").value.trim() || "Sangria"
         });
         await salvarFin();
