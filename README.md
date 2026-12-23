@@ -1,6 +1,6 @@
 # aristidesbp_caixa
 
-> Documentação do projeto · versão `v2312260846` · nome anterior: ERP_ABP (o projeto no Supabase ainda usa esse nome)
+> Documentação do projeto · versão `v2312261002` · nome anterior: ERP_ABP (o projeto no Supabase ainda usa esse nome)
 
 O **aristidesbp_caixa** é um sistema de gestão para comércio em geral (lojas, lanchonetes, prestadores de serviço) que roda direto no navegador do celular, tablet ou computador. Ele funciona **sem internet**, pode ser instalado como aplicativo (PWA) e guarda os dados no próprio aparelho, protegidos por senha.
 
@@ -15,6 +15,7 @@ O **aristidesbp_caixa** é um sistema de gestão para comércio em geral (lojas,
 5. [Índice de funções JS](#5-índice-de-funções-js)
 6. [Funções do banco (SQL)](#6-funções-do-banco-sql)
 7. [Relatório de problemas encontrados](#7-relatório-de-problemas-encontrados)
+8. [Checklist de tarefas](#8-checklist-de-tarefas)
 
 ---
 
@@ -718,3 +719,56 @@ O SQL v4 do atendente (dentro do `mod_02`) cria outras três: `ia_registrar_uso`
 - **Índice de funções:** feito por leitura, não por ferramenta automática.
 
 Nenhum arquivo do sistema foi alterado nesta auditoria.
+
+## 8. Checklist de tarefas
+
+Atualizado em 23/12/2026. Os códigos (A1, M1, D1, B1…) são os da seção 7. Para marcar uma tarefa como feita, troque `[ ]` por `[x]`.
+
+> ⚠️ Enquanto a Etapa 2 não terminar, use só dados de teste.
+
+### Feito
+
+- [x] Conta do GitHub renomeada e site no ar: <https://aristidesbpcaixa.github.io/>
+- [x] Módulos `mod_05` a `mod_13`, `sw.js` e `manifest.webmanifest` enviados
+- [x] Nome novo no README
+
+### Etapa 1: acabamento do site
+
+- [ ] Criar e enviar os 3 ícones novos
+- [ ] Trocar "ERP_ABP" por "aristidesbp_caixa" nas telas e no app instalado, sem mudar o nome interno do banco, para não perder dados
+- [ ] Remover o Console e a chamada ao `style.css`, que não existe (M23, B1)
+- [ ] Incluir `mod_12` e `mod_13` na lista offline do `sw.js`
+- [ ] Tirar o relatório de falhas (seção 7) do README público
+
+### Etapa 2: urgente, antes de usar dados reais
+
+- [ ] Troca de senha que pode deixar os dados ilegíveis (A1)
+- [ ] Restauração que perde lançamentos e anexos (A2, A3)
+- [ ] Botão "Fazer backup agora" do Painel, que dá erro (A4)
+- [ ] Conversas do agente e rascunho do caixa sem criptografia (A5)
+- [ ] Observação e troco que não chegam no pedido (A6)
+- [ ] Entrega em dinheiro fora do caixa (A7)
+- [ ] Backup adulterado que executa código (A8)
+
+### Etapa 3: correções do dia a dia
+
+- [ ] Data errada após as 21h (M1, M2)
+- [ ] Caixa e PDV: turno, estoque, cancelamento e baixa (M4 a M13)
+- [ ] Produtos e catálogo (M14 a M19)
+- [ ] Agente, backup e segurança (M3, M20 a M22, M25 a M27, M29)
+- [ ] Botões invisíveis (M24)
+- [ ] Ajustes menores (B2 a B12)
+
+### Etapa 4: banco online e vários usuários
+
+- [ ] Ajustar tabelas e regras do Supabase (D2 a D5, M28)
+- [ ] Login, sincronização e tempo real (D1)
+- [ ] Chaves de IA protegidas no servidor (A9, A10)
+- [ ] Agente de IA como funcionário
+
+### Etapa 5: vender o sistema
+
+- [ ] Telas de LGPD: consentimento, exportação e exclusão de dados (M30)
+- [ ] Site de vendas e cobrança por assinatura
+- [ ] Teste completo com dados fictícios
+- [ ] Apps Android e iOS
