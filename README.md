@@ -1,8 +1,8 @@
-# ERP_ABP + Agente de IA
+# aristidesbp_caixa
 
-> Documentação do projeto · versão `v2312260833` · banco Supabase `ERP_ABP`
+> Documentação do projeto · versão `v2312260846` · nome anterior: ERP_ABP (o projeto no Supabase ainda usa esse nome)
 
-O **ERP_ABP** é um sistema de gestão para comércio em geral (lojas, lanchonetes, prestadores de serviço) que roda direto no navegador do celular, tablet ou computador. Ele funciona **sem internet**, pode ser instalado como aplicativo (PWA) e guarda os dados no próprio aparelho, protegidos por senha.
+O **aristidesbp_caixa** é um sistema de gestão para comércio em geral (lojas, lanchonetes, prestadores de serviço) que roda direto no navegador do celular, tablet ou computador. Ele funciona **sem internet**, pode ser instalado como aplicativo (PWA) e guarda os dados no próprio aparelho, protegidos por senha.
 
 **Para que serve:** cadastrar produtos e serviços, vender no balcão, receber pedidos do WhatsApp, controlar entregas, estoque, caixa e contas, publicar um catálogo online e usar um agente de inteligência artificial como ajudante.
 
