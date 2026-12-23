@@ -137,6 +137,10 @@
             if (!c || typeof c !== "object") continue;
             const novo = Object.assign({}, c);
             delete novo.id;
+            if (c.tipoRegistro !== "anexoCaixa") {
+                novo.titulo = L_TXT(c.titulo); novo.conteudo = typeof c.conteudo === "string" ? c.conteudo : "";
+                novo.imagens = L_LISTA(c.imagens); novo.atualizadoEm = L_NUM(c.atualizadoEm);
+            }
             if (c.tipoRegistro === "anexoCaixa") {
                 if (!anexosUsados || !anexosUsados[c.id] || !anexoValido(c)) continue;
                 const ka = chaveAnexo(c);
@@ -151,6 +155,105 @@
             res.n++;
         }
         return res;
+    }
+
+    /* 🔒 Nada que vem de um arquivo é confiável: cada registro é remontado só com os campos conhecidos e no tipo certo. */
+    const L_NUM = function (v) { const n = Number(v); return isFinite(n) ? n : 0; };
+    const L_TXT = function (v, max) { return (v == null || typeof v === "object" ? "" : String(v)).slice(0, max || 500); };
+    const L_ID = function (v) { return v == null || v === "" ? null : (L_NUM(v) || null); };
+    const L_ISO = function (v) { const d = typeof v === "string" || typeof v === "number" ? new Date(v) : null; return d && !isNaN(d) ? d.toISOString() : ""; };
+    const L_LISTA = function (v) { return Array.isArray(v) ? v : []; };
+    const L_FORMA = function (v) { return ["Dinheiro", "Pix", "Cartão"].indexOf(v) !== -1 ? v : L_TXT(v, 30); };
+    const L_IMG = function (v) { return typeof v === "string" && (/^data:image\//i.test(v) || (/^https:/i.test(v) && ehHttps(v))) ? v : ""; };
+
+    function limparItens(lista) {
+        return L_LISTA(lista).filter(function (i) { return i && typeof i === "object"; }).map(function (i) {
+            return { id: L_NUM(i.id), nome: L_TXT(i.nome, 1000), preco: L_NUM(i.preco), qtd: L_NUM(i.qtd) };
+        });
+    }
+
+    /* Devolve o registro limpo, ou null quando falta o essencial (id ou data) */
+    const LIMPAR_FIN = {
+        vendas: function (x) {
+            const p = x.peso && typeof x.peso === "object" ? x.peso : null;
+            return { id: L_ID(x.id), dev: L_TXT(x.dev, 40), turno: L_ID(x.turno), clienteId: L_ID(x.clienteId), data: L_ISO(x.data),
+                itens: limparItens(x.itens), total: L_NUM(x.total), forma: L_FORMA(x.forma), recebido: L_NUM(x.recebido), troco: L_NUM(x.troco),
+                peso: p ? { esperado: L_NUM(p.esperado), real: L_NUM(p.real), ok: !!p.ok } : null };
+        },
+        pedidos: function (x) {
+            const o = { id: L_TXT(x.id, 40), hash: L_TXT(x.hash, 40), total: L_NUM(x.total), data: L_ISO(x.data), dev: L_TXT(x.dev, 40),
+                cliente: L_TXT(x.cliente, 120), endereco: L_TXT(x.endereco, 200), cep: L_TXT(x.cep, 9), itens: limparItens(x.itens),
+                tel: L_TXT(x.tel, 15), agenda: L_TXT(x.agenda, 60), obs: L_TXT(x.obs, 5000), trocoPara: L_NUM(x.trocoPara), clienteId: L_ID(x.clienteId),
+                status: ["pendente", "entregue", "concluido", "cancelado"].indexOf(x.status) !== -1 ? x.status : "concluido", baixa: !!x.baixa };
+            if (L_ISO(x.entregueEm)) o.entregueEm = L_ISO(x.entregueEm);
+            if (L_ISO(x.pagoEm)) o.pagoEm = L_ISO(x.pagoEm);
+            if (x.forma) o.forma = L_FORMA(x.forma);
+            if (L_ID(x.turno)) o.turno = L_ID(x.turno);
+            return o;
+        },
+        turnos: function (x) {
+            const o = { id: L_ID(x.id), dev: L_TXT(x.dev, 40), inicio: L_ISO(x.inicio), fundo: L_NUM(x.fundo) };
+            if (x.fim) {
+                o.fim = L_ISO(x.fim) || o.inicio;
+                ["vendasDinheiro", "entregasDinheiro", "sangrias", "esperado", "contado", "diferenca"].forEach(function (k) { o[k] = L_NUM(x[k]); });
+            }
+            return o;
+        },
+        saidas: function (x) { return { id: L_ID(x.id), dev: L_TXT(x.dev, 40), turno: L_ID(x.turno), data: L_ISO(x.data), valor: L_NUM(x.valor), motivo: L_TXT(x.motivo) }; },
+        movs: function (x) { return { id: L_ID(x.id), dev: L_TXT(x.dev, 40), prod: L_ID(x.prod), qtd: L_NUM(x.qtd), motivo: L_TXT(x.motivo), data: L_ISO(x.data) }; }
+    };
+
+    function limparFin(rf, recusados) {
+        const out = { lancamentos: rf.lancamentos, lancRemovidos: limparRemovidos(rf.lancRemovidos) };
+        Object.keys(LIMPAR_FIN).forEach(function (lista) {
+            out[lista] = L_LISTA(rf[lista]).map(function (x) {
+                const y = x && typeof x === "object" ? LIMPAR_FIN[lista](x) : null;
+                if (y && y.id && (lista === "turnos" ? y.inicio : y.data) && (lista !== "movs" || y.prod)) return y;
+                recusados.n++;
+                return null;
+            }).filter(Boolean);
+        });
+        return out;
+    }
+
+    function limparRemovidos(o) {
+        const out = {};
+        if (o && typeof o === "object") Object.keys(o).forEach(function (k) { if (k !== "__proto__" && L_NUM(o[k]) > 0) out[k] = L_NUM(o[k]); });
+        return out;
+    }
+
+    /* Recebe o catálogo já normalizado pelo núcleo e força o tipo de cada campo */
+    function limparCatalogo(rc) {
+        rc.produtos.forEach(function (p) {
+            ["nome", "tamanho", "compra", "venc", "codigo", "ncm", "cest", "cfop", "un", "orig", "csosn", "custo"].forEach(function (k) { p[k] = L_TXT(p[k]); });
+            p.categoria = L_TXT(p.categoria, 100) || "Sem categoria";
+            p.descricao = L_TXT(p.descricao, 5000);
+            p.opcoesTxt = L_TXT(p.opcoesTxt, 20000);
+            p.imagem = L_IMG(p.imagem);
+            p.atualizadoEm = L_NUM(p.atualizadoEm);
+            p.opcoes = L_LISTA(p.opcoes).filter(function (o) { return o && typeof o === "object"; }).map(function (o) {
+                return { nome: L_TXT(o.nome, 60), obrig: !!o.obrig, multi: !!o.multi, max: Math.max(1, L_NUM(o.max)),
+                    itens: L_LISTA(o.itens).filter(function (i) { return i && typeof i === "object"; }).map(function (i) { return { nome: L_TXT(i.nome, 60), preco: L_NUM(i.preco) }; }) };
+            });
+        });
+        rc.clientes = L_LISTA(rc.clientes).filter(function (c) { return c && typeof c === "object" && L_ID(c.id); }).map(function (c) {
+            return { id: L_ID(c.id), nome: L_TXT(c.nome, 200), telefone: L_TXT(c.telefone, 20).replace(/\D/g, ""), endereco: L_TXT(c.endereco), cep: L_TXT(c.cep, 9),
+                email: L_TXT(c.email, 200), obs: L_TXT(c.obs, 5000), criadoEm: L_ISO(c.criadoEm), atualizadoEm: L_NUM(c.atualizadoEm) };
+        });
+        rc.removidos = limparRemovidos(rc.removidos);
+        const cfg = {};
+        Object.keys(rc.config).forEach(function (k) {
+            const v = rc.config[k];
+            if (k in CONFIG_PADRAO) {
+                if (typeof v !== typeof CONFIG_PADRAO[k]) return;
+                if ((k === "mpLink" || k === "sbUrl") && !ehHttps(v)) return;
+                if ((k === "logo" || k === "banner") && v !== L_IMG(v)) return;
+                if (k === "sbAnon" && !chavePublicaSegura(v)) return;
+            } else if (k === "__proto__" || ["string", "number", "boolean"].indexOf(typeof v) === -1) return;
+            cfg[k] = v;
+        });
+        rc.config = cfg;
+        return rc;
     }
 
     /* Confere e limpa um lançamento vindo de arquivo. Devolve null se não servir. */
@@ -203,18 +306,20 @@
 
     async function mesclarBackupTexto(textoJson) {
         const d = JSON.parse(textoJson);
+        if (!d || typeof d !== "object") throw new Error("Arquivo inválido.");
         const formatosOk = ["erp-abp-backup", "cardapio-backup", "agente-ia-backup"];
         if (formatosOk.indexOf(d.formato) === -1) {
             throw new Error("Arquivo inválido: use um Backup gerado pelo aristidesbp_caixa.");
         }
 
         const reg = function (id) {
-            const r = (d.registros || []).find(function (x) { return x.id === id; });
-            return r ? r.dados : {};
+            const r = L_LISTA(d.registros).find(function (x) { return x && x.id === id; });
+            return r && r.dados && typeof r.dados === "object" ? r.dados : {};
         };
 
-        const rc = normalizar(reg(1));
-        const rf = reg(2);
+        const recusados = { n: 0 };
+        const rc = limparCatalogo(normalizar(reg(1)));
+        const rf = limparFin(reg(2), recusados);
         const st = { add: 0, upd: 0, del: 0, mov: 0 };
 
         /* 1) Produtos: vence o mais recente (atualizadoEm) */
@@ -309,7 +414,8 @@
         mostrarAlerta(
             "Sincronizado: +" + st.add + " prod., " + st.upd + " atualiz., " + st.del + " remov., +" + st.mov + " lanç." +
             (lanc.add || lanc.upd ? ", +" + lanc.add + " conta(s), " + lanc.upd + " atualiz. no caixa" : "") +
-            (ctxN ? ", +" + ctxN + " contexto(s)." : "."),
+            (ctxN ? ", +" + ctxN + " contexto(s)" : "") +
+            (recusados.n ? ". ⚠️ " + recusados.n + " registro(s) inválido(s) do arquivo foram recusados." : "."),
             "sucesso"
         );
     }

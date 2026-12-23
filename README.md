@@ -1,6 +1,6 @@
 # aristidesbp_caixa
 
-> Documentação do projeto · versão `v2312261100` · nome anterior: ERP_ABP (o projeto no Supabase ainda usa esse nome)
+> Documentação do projeto · versão `v2312261114` · nome anterior: ERP_ABP (o projeto no Supabase ainda usa esse nome)
 
 O **aristidesbp_caixa** é um sistema de gestão para comércio em geral (lojas, lanchonetes, prestadores de serviço) que roda direto no navegador do celular, tablet ou computador. Ele funciona **sem internet**, pode ser instalado como aplicativo (PWA) e guarda os dados no próprio aparelho, protegidos por senha.
 
@@ -139,7 +139,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | `regLer` / `regGravar` / `regApagar` | Lê, grava (cifrado) e apaga registro principal. |
 | `lerTabela` | Lê e decifra uma store inteira. |
 | `ctxGravar` / `ctxApagar` | Grava (cifrado) e apaga na store `contexto`. |
-| `dbLimparTudo` | Esvazia o banco `erp_abp`. |
+| `dbLimparTudo` / `auxApagarTudo` | Apaga o banco principal e os das conversas e do rascunho. |
 | `carregarDoIndexedDB` / `salvarNoIndexedDB` | Carrega e salva o catálogo. |
 | `carregarFin` / `salvarFin` | Carrega e salva os dados financeiros. |
 
@@ -147,6 +147,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 
 | Função | Para que serve |
 |---|---|
+| `turnoAberto` | Acha o turno sem fechamento. |
 | `estoqueDe` | Saldo de um produto. |
 | `movEstoque` | Registra entrada ou saída. |
 | `baixarEstoque` | Movimenta o estoque de vários itens. |
@@ -198,6 +199,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | `filtrarRegistrosBackup` | Escolhe o que entra no backup; a senha nunca entra. |
 | `exportarBackup` 🌐 | Baixa o backup em JSON. |
 | `anexoValido` | Aceita só anexo de imagem ou PDF. |
+| `limparFin` / `limparItens` / `limparCatalogo` / `limparRemovidos` | Conferem cada registro do backup antes de importar. |
 | `mesclarContextos` | Junta Fontes e anexos do backup sem repetir. |
 | `limparLancamento` / `mesclarLancamentos` | Confere e mescla as contas do Controle de Caixa. |
 | `mesclarBackupTexto` | Mescla o backup com os dados atuais. |
@@ -362,6 +364,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 |---|---|
 | `iaDataHoraPadrao` | Data e hora por extenso. **Sem uso.** |
 | `iaCercaSegura` | Protege texto com blocos de código. |
+| `iaConvCifrar` / `iaConvDecifrar` / `iaConvMigrar` / `iaConvPedido` | Cifram, abrem e convertem conversas antigas; leem o banco. |
 | `iaConvAbrirDb` / `iaConvNovoMid` / `iaMsgTemMidia` | Banco das conversas, id de mídia, detecção de mídia. |
 | `iaConvPersistirAgora` / `iaConvDescarregar` / `iaConvAgendar` | Grava já, em fila ou com atraso. |
 | `iaConvLerConversa` / `iaConvReconstruir` / `iaConvRestaurar` | Lê, remonta e restaura. |
@@ -454,7 +457,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | Função | Para que serve |
 |---|---|
 | `turnoAberto` | Acha o turno sem fechamento. |
-| `somaForma` / `somaSaidas` / `somaTotal` | Somas por pagamento, sangria e total. |
+| `somaForma` / `somaSaidas` / `somaEntregas` / `somaTotal` | Somas por pagamento, sangria, entregas em dinheiro e total. |
 | `rotuloStatus` / `xe` | Texto da situação; protege texto no XML. |
 | `abrirTurno` / `fecharTurno` | Abre e fecha o turno. |
 | `finDados` (`dentro`) | Filtra por período. |
@@ -515,7 +518,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | `dataUrlParaBlob` | Converte o anexo para abrir. |
 | `caixaRascAbrirDb` / `caixaRascColeta` / `caixaRascLer` / `caixaRascApagar` | Banco e leitura do rascunho. |
 | `caixaRascSalvarAgora` / `caixaRascDescarregar` / `caixaRascAgendar` | Gravação automática do rascunho. |
-| `caixaRascRestaurar` / `caixaDescartarRascunho` | Restaura ou descarta. |
+| `caixaRascRestaurar` / `caixaDescartarRascunho` / `caixaRascMigrar` | Restaura, descarta ou cifra rascunho antigo. |
 | `caixaAtualizarStatusAnexo` | Nome do anexo pendente. |
 | `caixaSalvarNovo` / `caixaDarBaixa` / `caixaExcluir` | Cria, paga e exclui. |
 | `caixaAbrirScanner` / `caixaCopiarCodigo` | Lê e copia o código. |
@@ -574,7 +577,7 @@ O SQL v4 do atendente (dentro do `mod_02`) cria outras três: `ia_registrar_uso`
 
 Atualizado em 23/12/2026. Os códigos (A1, M1, D1, B1…) são os do relatório da auditoria, guardado fora deste repositório. Para marcar uma tarefa como feita, troque `[ ]` por `[x]`.
 
-> ⚠️ Enquanto a Etapa 2 não terminar, use só dados de teste.
+> ✅ Etapa 2 concluída. Mesmo assim, faça backup todos os dias: os dados ficam só no aparelho.
 
 ### Feito
 
@@ -595,15 +598,15 @@ Atualizado em 23/12/2026. Os códigos (A1, M1, D1, B1…) são os do relatório 
 - [x] Troca de senha que pode deixar os dados ilegíveis (A1)
 - [x] Restauração que perde lançamentos e anexos (A2, A3)
 - [x] Botão "Fazer backup agora" do Painel, que dá erro (A4)
-- [ ] Conversas do agente e rascunho do caixa sem criptografia (A5)
-- [ ] Observação e troco que não chegam no pedido (A6)
-- [ ] Entrega em dinheiro fora do caixa (A7)
-- [ ] Backup adulterado que executa código (A8)
+- [x] Conversas do agente e rascunho do caixa sem criptografia (A5)
+- [x] Observação e troco que não chegam no pedido (A6)
+- [x] Entrega em dinheiro fora do caixa (A7)
+- [x] Backup adulterado que executa código (A8)
 
 ### Etapa 3: correções do dia a dia
 
 - [ ] Data errada após as 21h (M1, M2)
-- [ ] Caixa e PDV: turno, estoque, cancelamento e baixa (M4 a M13)
+- [ ] Caixa e PDV: turno, estoque, cancelamento e baixa (M5 a M13; M4 já corrigido)
 - [ ] Produtos e catálogo (M14 a M19)
 - [ ] Agente, backup e segurança (M3, M20 a M22, M25 a M27, M29)
 - [ ] Botões invisíveis (M24)

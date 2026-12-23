@@ -57,10 +57,13 @@
     async function confirmarRecebimento(id) {
         const sel = gid("ent-forma-" + id);
         const forma = sel ? sel.value : "Dinheiro";
+        const t = turnoAberto();
+        if (forma === "Dinheiro" && !t && !confirm("Nenhum turno aberto: este dinheiro NÃO vai entrar no fechamento do caixa.\n\nPara contar, cancele e abra o turno no Financeiro. Confirmar mesmo assim?")) return;
         await alterarPedido(id, function (x) {
             x.status = "concluido";
             x.forma = forma;
             x.pagoEm = new Date().toISOString();
+            x.turno = t ? t.id : null; /* liga o dinheiro ao caixa que o recebeu */
         });
         mostrarAlerta("Recebimento confirmado (" + forma + ")!", "sucesso");
     }
@@ -115,7 +118,8 @@
                     '<span class="text-xs text-gray-400">' + esc(new Date(x.data).toLocaleString("pt-BR")) + '</span>' +
                 '</div>' +
                 '<p class="text-sm mt-1">' + esc(x.cliente || "Sem nome") + ' • ' + esc(x.endereco || "") + ' ' + esc(x.cep || "") + '</p>' +
-                '<p class="text-xs text-gray-500 mt-1">' + (x.itens || []).map(function (i) { return i.qtd + "x " + esc(i.nome); }).join(", ") + '</p>' +
+                '<p class="text-xs text-gray-500 mt-1">' + (x.itens || []).map(function (i) { return (Number(i.qtd) || 0) + "x " + esc(i.nome); }).join(", ") + '</p>' +
+                (x.trocoPara && aberto ? '<p class="text-xs text-green-700 font-bold mt-1">💵 Troco para ' + moeda(x.trocoPara) + ' (levar ' + moeda(Math.max(0, x.trocoPara - x.total)) + ')</p>' : '') +
                 (x.agenda ? '<p class="text-xs text-blue-700 font-bold mt-1">📅 ' + esc(x.agenda) + '</p>' : '') +
                 (x.obs ? '<p class="text-xs text-amber-700 font-bold mt-1">📝 ' + esc(x.obs) + '</p>' : '') +
                 '<div class="flex flex-wrap items-center gap-2 mt-3">' +

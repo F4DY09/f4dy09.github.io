@@ -22,6 +22,13 @@
         return (fin.saidas || []).filter(function (x) { return x.turno === t.id; }).reduce(function (a, x) { return a + (Number(x.valor) || 0); }, 0);
     }
 
+    /* Entregas pagas em dinheiro e recebidas durante o turno */
+    function somaEntregas(t) {
+        return (fin.pedidos || []).filter(function (x) {
+            return x.turno === t.id && x.forma === "Dinheiro" && (x.status || "concluido") === "concluido";
+        }).reduce(function (a, x) { return a + (Number(x.total) || 0); }, 0);
+    }
+
     function somaTotal(arr) {
         return (arr || []).reduce(function (s, v) { return s + (Number(v.total) || 0); }, 0);
     }
@@ -64,7 +71,8 @@
         t.fim = new Date().toISOString();
         t.vendasDinheiro = somaForma(vs, "Dinheiro");
         t.sangrias = somaSaidas(t);
-        t.esperado = t.fundo + t.vendasDinheiro - t.sangrias;
+        t.entregasDinheiro = somaEntregas(t);
+        t.esperado = Math.round((t.fundo + t.vendasDinheiro + t.entregasDinheiro - t.sangrias) * 100) / 100;
         t.contado = parseFloat(gid("fin-contado").value) || 0;
         t.diferenca = Math.round((t.contado - t.esperado) * 100) / 100;
         await salvarFin();
@@ -155,10 +163,10 @@
             L(d.data) + "<br>" + (tipo === "p" ? "Pedido #" + esc(d.id) : "Venda #" + esc(d.id)) +
             (tipo === "p" ? "<br>Cliente: " + esc(d.cliente) + "<br>Entrega: " + esc(d.endereco) + " " + esc(d.cep) : "") +
             "<hr><table>" +
-            itens.map(function (i) { return "<tr><td>" + i.qtd + "x " + esc(i.nome) + "</td><td>" + moeda(i.preco * i.qtd) + "</td></tr>"; }).join("") +
+            itens.map(function (i) { return "<tr><td>" + (Number(i.qtd) || 0) + "x " + esc(i.nome) + "</td><td>" + moeda(i.preco * i.qtd) + "</td></tr>"; }).join("") +
             "</table>" + (d.obs ? "<hr>📝 " + esc(d.obs) : "") +
             "<hr><b>TOTAL " + moeda(d.total) + "</b><br>" +
-            (tipo === "v" ? esc(d.forma) + (d.forma === "Dinheiro" ? " • recebido " + moeda(d.recebido) + " • troco " + moeda(d.troco) : "") : "Pagamento na entrega/conferir") +
+            (tipo === "v" ? esc(d.forma) + (d.forma === "Dinheiro" ? " • recebido " + moeda(d.recebido) + " • troco " + moeda(d.troco) : "") : "Pagamento na entrega/conferir" + (d.trocoPara ? "<br>Troco para " + moeda(d.trocoPara) : "")) +
             "<hr>Obrigado pela preferência!</body></html>";
         imprimirHTML(html);
     }
@@ -241,9 +249,9 @@
                 '<button id="btn-fin-abrir" type="button" class="bg-green-600 text-white font-bold px-4 py-2 rounded mt-2 text-sm">Abrir turno</button></div>';
         } else {
             const vs = fin.vendas.filter(function (v) { return v.turno === t.id; });
-            const esp = t.fundo + somaForma(vs, "Dinheiro") - somaSaidas(t);
+            const esp = t.fundo + somaForma(vs, "Dinheiro") + somaEntregas(t) - somaSaidas(t);
             h += '<div class="bg-white rounded shadow p-4 mb-3 border-l-4 border-adminRed"><b>Turno aberto</b> desde ' + esc(new Date(t.inicio).toLocaleString("pt-BR")) +
-                '<p class="text-sm mt-1">Fundo: ' + moeda(t.fundo) + ' • Dinheiro: ' + moeda(somaForma(vs, "Dinheiro")) + ' • Pix: ' + moeda(somaForma(vs, "Pix")) + ' • Cartão: ' + moeda(somaForma(vs, "Cartão")) + '</p>' +
+                '<p class="text-sm mt-1">Fundo: ' + moeda(t.fundo) + ' • Dinheiro: ' + moeda(somaForma(vs, "Dinheiro")) + ' • Pix: ' + moeda(somaForma(vs, "Pix")) + ' • Cartão: ' + moeda(somaForma(vs, "Cartão")) + ' • Entregas em dinheiro: ' + moeda(somaEntregas(t)) + '</p>' +
                 '<p class="text-sm font-bold mt-1">Dinheiro esperado na gaveta: ' + moeda(esp) + ' (já descontadas as sangrias)</p>' +
                 '<input id="fin-contado" type="number" step="0.01" placeholder="Dinheiro contado (R$)" class="w-full border rounded p-2 mt-2 text-sm">' +
                 '<button id="btn-fin-fechar" type="button" class="bg-adminRed text-white font-bold px-4 py-2 rounded mt-2 text-sm">Conferir e fechar turno</button></div>';

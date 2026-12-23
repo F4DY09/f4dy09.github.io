@@ -202,6 +202,7 @@
     let caixaRascFila = Promise.resolve();
 
     function caixaRascAbrirDb() {
+        if (SESSAO.apagado) return Promise.reject(new Error("Banco apagado."));
         if (caixaRascDbPromessa) return caixaRascDbPromessa;
         caixaRascDbPromessa = new Promise(function (ok, no) {
             if (!window.indexedDB) return no(new Error("IndexedDB indisponível neste navegador."));
@@ -230,22 +231,26 @@
         };
     }
 
-    async function caixaRascSalvarAgora() {
-        if (!caixaRascPronto) return;
-        const v = caixaRascColeta();
+    /* Grava o rascunho cifrado com a chave da sessão ('v' e 'dek' são colhidos antes de entrar na fila) */
+    async function caixaRascSalvarAgora(v, dek) {
         const vazio = !v.descricao && !v.categoria && !v.valor && !v.codigoBarras && !v.anexo;
+        const c = vazio ? null : await cxCifrar(dek, { valores: v, atualizadoEm: Date.now() }, "rascunho");
         const d = await caixaRascAbrirDb();
         await new Promise(function (ok, no) {
             const tx = d.transaction(["estado"], "readwrite");
             if (vazio) tx.objectStore("estado").delete("rascunho");
-            else tx.objectStore("estado").put({ k: "rascunho", valores: v, atualizadoEm: Date.now() });
+            else tx.objectStore("estado").put({ k: "rascunho", cif: 1, iv: c.iv, ct: c.ct });
             tx.oncomplete = ok; tx.onerror = tx.onabort = function () { no(tx.error || new Error("Falha ao gravar o rascunho.")); };
         });
     }
 
     function caixaRascDescarregar() {
         clearTimeout(caixaRascTimer);
-        caixaRascFila = caixaRascFila.then(caixaRascSalvarAgora, function () { /* tentativa anterior falhou: segue */ });
+        /* Sem o formulário na tela (outra aba ou tela bloqueada) não há o que ler: gravar aqui apagaria o rascunho */
+        if (!caixaRascPronto || !SESSAO.dek || !gid("caixa-descricao")) return caixaRascFila;
+        const v = caixaRascColeta(), dek = SESSAO.dek;
+        caixaRascFila = caixaRascFila.then(function () { return caixaRascSalvarAgora(v, dek); })
+            .catch(function (e) { console.warn("Rascunho não gravado:", e); });
         return caixaRascFila;
     }
 
@@ -258,15 +263,31 @@
     }
 
     async function caixaRascLer() {
+        await caixaRascFila;
         const d = await caixaRascAbrirDb();
-        return new Promise(function (ok, no) {
+        const reg = await new Promise(function (ok, no) {
             const rq = d.transaction(["estado"], "readonly").objectStore("estado").get("rascunho");
             rq.onsuccess = function () { ok(rq.result || null); };
             rq.onerror = function () { no(rq.error || new Error("Falha ao ler o rascunho.")); };
         });
+        if (!reg || !reg.cif) return reg;
+        if (!SESSAO.dek) throw new Error("Sessão bloqueada");
+        return cxDecifrar(SESSAO.dek, reg.iv, reg.ct, "rascunho");
     }
 
+    /* Cifra o rascunho que uma versão antiga deixou em texto puro */
+    async function caixaRascMigrar() {
+        const reg = await caixaRascLer();
+        if (reg && reg.k && reg.valores && SESSAO.dek) await caixaRascSalvarAgora(reg.valores, SESSAO.dek);
+    }
+    document.addEventListener("erp:liberado", function () {
+        caixaRascMigrar().catch(function (e) { console.warn("Rascunho antigo não migrado:", e); });
+    });
+    document.addEventListener("erp:bloqueando", function () { caixaRascDescarregar(); });
+
     async function caixaRascApagar() {
+        clearTimeout(caixaRascTimer);
+        await caixaRascFila;
         const d = await caixaRascAbrirDb();
         await new Promise(function (ok) {
             const tx = d.transaction(["estado"], "readwrite");

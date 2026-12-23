@@ -671,12 +671,24 @@ html,body{max-width:100%;overflow-x:hidden}
             await regGravar(4, { salt: b64(salt), v: d.v, it: ITER_NOVO, wrap: await cxEmbrulhar(SESSAO.dek, d.chave, "dek") });
             SESSAO._c = d.chave; SESSAO.it = ITER_NOVO;
         }
-        function dbLimparTudo() {
-            return new Promise(function (ok, no) {
+        /* Bancos próprios de módulos (conversas do agente e rascunho do caixa). São cifrados com o mesmo DEK e apagados junto com o banco principal. */
+        const BANCOS_AUX = ["erp_abp_agente_chat", "erp_abp_caixa_rascunho"];
+        function auxApagarTudo() {
+            return Promise.all(BANCOS_AUX.map(function (nome) {
+                return new Promise(function (ok) {
+                    const rq = indexedDB.deleteDatabase(nome), t = setTimeout(ok, 4000);
+                    rq.onsuccess = rq.onerror = function () { clearTimeout(t); ok(); };
+                });
+            }));
+        }
+        async function dbLimparTudo() {
+            await new Promise(function (ok, no) {
                 const nomes = Array.from(db.objectStoreNames), tx = db.transaction(nomes, "readwrite");
                 nomes.forEach(function (n) { tx.objectStore(n).clear(); });
                 tx.oncomplete = ok; tx.onerror = function () { no(new Error("Falha ao apagar o banco")); };
             });
+            SESSAO.apagado = true; SESSAO._c = null; SESSAO.dek = null; /* nenhum módulo grava mais nada até recarregar */
+            await auxApagarTudo();
         }
         async function carregarDoIndexedDB() {
             const dados = await regLer(1);
@@ -695,7 +707,8 @@ html,body{max-width:100%;overflow-x:hidden}
             _em = null;
             await regGravar(2, fin);
         }
-        function estoqueDe(id) { if (!_em) { _em = {}; fin.movs.forEach(function (m) { _em[m.prod] = (_em[m.prod] || 0) + m.qtd; }); } return _em[id] || 0; }
+        function estoqueDe(id) { if (!_em) { _em = {}; fin.movs.forEach(function (m) { _em[m.prod] = (_em[m.prod] || 0) + (Number(m.qtd) || 0); }); } return _em[id] || 0; }
+        function turnoAberto() { return (fin.turnos || []).find(function (t) { return !t.fim; }); }
         function movEstoque(prod, qtd, motivo) { fin.movs.push({ id: Date.now() * 1000 + Math.floor(Math.random() * 1000), dev: DEV_ID, prod: prod, qtd: qtd, motivo: motivo, data: new Date().toISOString() }); _em = null; }
         function baixarEstoque(itens, sinal, motivo) { itens.forEach(function (i) { const p = catalogoAtual.produtos.find(function (x) { return x.id === i.id; }); if (p && p.controla) movEstoque(p.id, sinal * i.qtd, motivo); }); }
 
@@ -751,6 +764,8 @@ html,body{max-width:100%;overflow-x:hidden}
             lockOcupado = true; btn.disabled = true;
             try {
                 if (lockNovo) {
+                    /* Aparelho sem nenhum dado: sobras de um usuário anterior não podem aparecer para o novo */
+                    if (!(await rawTodos(NOME_STORE)).length && !(await rawTodos("contexto")).length) await auxApagarTudo();
                     const salt = cxAleat(16), d = await derivar(s, salt, ITER_NOVO), dek = await cxNovoDek();
                     await regGravar(4, { salt: b64(salt), v: d.v, it: ITER_NOVO, wrap: await cxEmbrulhar(dek, d.chave, "dek") });
                     cxAbrir(dek, d.chave, ITER_NOVO);
@@ -788,12 +803,14 @@ html,body{max-width:100%;overflow-x:hidden}
             gid("lock-senha").value = ""; gid("lock-senha2").value = ""; gid("lock-erro").textContent = ""; gid("lock").classList.add("hidden");
             lockOcupado = false; gid("lock-ok").disabled = false;
             iniciarInatividade();
+            document.dispatchEvent(new CustomEvent("erp:liberado"));
             if (lockOk) { const f = lockOk; lockOk = null; f(); return; }
             try { await carregarDoIndexedDB(); await carregarFin(); mostrarAba(abaAtual); }
             catch (e) { mostrarAlerta("Erro ao reabrir os dados: " + e.message, "erro"); }
         }
         function bloquear() {
             fecharMenu(); if (!temCripto()) return;
+            try { document.dispatchEvent(new CustomEvent("erp:bloqueando")); } catch (e) {} /* última chance de os módulos gravarem, ainda com a chave */
             const dek = SESSAO.dek;
             SESSAO._c = null; SESSAO.dek = null; clearTimeout(tmrLock);
             catalogoAtual = null; fin = { vendas: [], pedidos: [], turnos: [], saidas: [], movs: [] }; _em = null;

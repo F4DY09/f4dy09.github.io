@@ -2476,6 +2476,7 @@ function iaExtrairBlocos(texto) {
        Banco próprio (erp_abp_agente_chat), separado do erp_abp: as imagens/áudios NÃO entram na store "contexto",
        então as Fontes lidas pela IA continuam leves. Stores: "estado" (conversas) e "midias" (imagens, áudios, PDFs, textos). */
     function iaConvAbrirDb() {
+        if (SESSAO.apagado) return Promise.reject(new Error("Banco apagado."));
         if (iaConvDbPromessa) return iaConvDbPromessa;
         iaConvDbPromessa = new Promise(function (ok, no) {
             if (!window.indexedDB) return no(new Error("IndexedDB indisponível neste navegador."));
@@ -2496,6 +2497,52 @@ function iaExtrairBlocos(texto) {
         return iaConvDbPromessa;
     }
 
+    /* Tudo que é conversa ou mídia vai cifrado com a chave da sessão; só a chave do registro (k/id) fica legível. */
+    async function iaConvCifrar(dek, campo, reg) {
+        if (!dek) throw new Error("Sessão bloqueada");
+        const c = await cxCifrar(dek, reg, "chat:" + reg[campo]);
+        const out = { cif: 1, iv: c.iv, ct: c.ct };
+        out[campo] = reg[campo];
+        return out;
+    }
+
+    /* Aceita registro antigo em texto puro. Registro de outra chave (banco apagado no passado) é ilegível para sempre: devolve null. */
+    async function iaConvDecifrar(campo, reg) {
+        if (!reg || !reg.cif) return reg || null;
+        const dek = SESSAO.dek;
+        if (!dek) throw new Error("Sessão bloqueada");
+        try { return await cxDecifrar(dek, reg.iv, reg.ct, "chat:" + reg[campo]); }
+        catch (e) { console.warn("Conversa ilegível ignorada (" + reg[campo] + ")"); return null; }
+    }
+
+    function iaConvPedido(d, loja, fn) {
+        return new Promise(function (ok, no) {
+            const rq = fn(d.transaction([loja], "readonly").objectStore(loja));
+            rq.onsuccess = function () { ok(rq.result); };
+            rq.onerror = function () { no(rq.error || new Error("Falha ao ler a conversa guardada.")); };
+        });
+    }
+
+    /* Cifra o que versões antigas deixaram em texto puro (um registro por vez, para não encher a memória) */
+    async function iaConvMigrar() {
+        const d = await iaConvAbrirDb(), lojas = [["estado", "k"], ["midias", "id"]];
+        for (let i = 0; i < lojas.length; i++) {
+            const loja = lojas[i][0], campo = lojas[i][1];
+            const chaves = await iaConvPedido(d, loja, function (s) { return s.getAllKeys(); });
+            for (let j = 0; j < chaves.length; j++) {
+                const reg = await iaConvPedido(d, loja, function (s) { return s.get(chaves[j]); });
+                if (!reg || reg.cif) continue;
+                const cif = await iaConvCifrar(SESSAO.dek, campo, reg);
+                await new Promise(function (ok, no) {
+                    const tx = d.transaction([loja], "readwrite"), st = tx.objectStore(loja), rq = st.get(chaves[j]);
+                    rq.onsuccess = function () { if (rq.result && !rq.result.cif) st.put(cif); };
+                    tx.oncomplete = function () { ok(); };
+                    tx.onerror = tx.onabort = function () { no(tx.error || new Error("Falha ao cifrar a conversa.")); };
+                });
+            }
+        }
+    }
+
     function iaConvNovoMid() { return "a:" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
     /* Mensagem com imagem ou áudio: o balão ocupa a largura toda do chat */
@@ -2504,8 +2551,8 @@ function iaExtrairBlocos(texto) {
     }
 
     /* Grava a conversa atual (texto leve) + mídias novas; apaga mídias que saíram da conversa */
-    async function iaConvPersistirAgora() {
-        if (!iaConvPronto) return;
+    async function iaConvPersistirAgora(dek) {
+        if (!iaConvPronto || !dek || SESSAO.apagado) return;   /* bloqueado: grava depois do próximo login */
         const msgs = iaHistoricoChat.slice();
         const refs = new Set();
         const novas = [];
@@ -2524,15 +2571,20 @@ function iaExtrairBlocos(texto) {
         });
         const velhas = [];
         iaConvMidias.forEach(function (id) { if (!refs.has(id)) velhas.push(id); });
+        /* Cifra antes de abrir a transação (o IndexedDB a encerra enquanto espera a criptografia) */
+        const regAtual = lista.length ? await iaConvCifrar(dek, "k", { k: "atual", mensagens: lista, atualizadoEm: Date.now() }) : null;
+        const regMidias = [];
+        for (let i = 0; i < novas.length; i++) {
+            const a = novas[i];
+            regMidias.push(await iaConvCifrar(dek, "id", { id: a.mid, nome: a.nome, tipo: a.tipo, mime: a.mime || "", dataUrl: a.dataUrl || "", texto: typeof a.texto === "string" ? a.texto : "" }));
+        }
         const d = await iaConvAbrirDb();
         await new Promise(function (ok, no) {
             const tx = d.transaction(["estado", "midias"], "readwrite");
             const est = tx.objectStore("estado");
             const mid = tx.objectStore("midias");
-            if (lista.length) est.put({ k: "atual", mensagens: lista, atualizadoEm: Date.now() }); else est.delete("atual");
-            novas.forEach(function (a) {
-                mid.put({ id: a.mid, nome: a.nome, tipo: a.tipo, mime: a.mime || "", dataUrl: a.dataUrl || "", texto: typeof a.texto === "string" ? a.texto : "" });
-            });
+            if (regAtual) est.put(regAtual); else est.delete("atual");
+            regMidias.forEach(function (r) { mid.put(r); });
             velhas.forEach(function (id) { if (String(id).indexOf("a:") === 0) mid.delete(id); });
             tx.oncomplete = function () { ok(); };
             tx.onerror = tx.onabort = function () { no(tx.error || new Error("Falha ao gravar a conversa.")); };
@@ -2542,7 +2594,8 @@ function iaExtrairBlocos(texto) {
 
     function iaConvDescarregar() {
         clearTimeout(iaConvTimer);
-        iaConvFila = iaConvFila.then(iaConvPersistirAgora).then(function () { iaConvAvisou = false; }, function (e) {
+        const dek = SESSAO.dek;   /* guardada agora: a gravação termina mesmo se a tela for bloqueada em seguida */
+        iaConvFila = iaConvFila.then(function () { return iaConvPersistirAgora(dek); }).then(function () { iaConvAvisou = false; }, function (e) {
             if (!iaConvAvisou) {
                 iaConvAvisou = true;
                 mostrarAlerta("Não consegui guardar a conversa neste aparelho: " + (e && e.message ? e.message : e), "erro");
@@ -2559,29 +2612,17 @@ function iaExtrairBlocos(texto) {
     }
 
     /* Lê uma conversa guardada ("atual" ou "fonte:<id>") junto com suas mídias */
-    function iaConvLerConversa(chave) {
-        return iaConvAbrirDb().then(function (d) {
-            return new Promise(function (ok, no) {
-                const tx = d.transaction(["estado", "midias"], "readonly");
-                const out = { reg: null, midias: {} };
-                const rq = tx.objectStore("estado").get(chave);
-                rq.onsuccess = function () {
-                    out.reg = rq.result || null;
-                    if (!out.reg) return;
-                    const st = tx.objectStore("midias");
-                    (out.reg.mensagens || []).forEach(function (m) {
-                        (m.anexos || []).forEach(function (a) {
-                            if (!a || !a.mid || (a.mid in out.midias)) return;
-                            out.midias[a.mid] = null;
-                            const r2 = st.get(a.mid);
-                            r2.onsuccess = function () { out.midias[a.mid] = r2.result || null; };
-                        });
-                    });
-                };
-                tx.oncomplete = function () { ok(out); };
-                tx.onerror = tx.onabort = function () { no(tx.error || new Error("Falha ao ler a conversa guardada.")); };
-            });
+    async function iaConvLerConversa(chave) {
+        const d = await iaConvAbrirDb();
+        const out = { reg: await iaConvDecifrar("k", await iaConvPedido(d, "estado", function (s) { return s.get(chave); })), midias: {} };
+        const ids = [];
+        ((out.reg && out.reg.mensagens) || []).forEach(function (m) {
+            (m.anexos || []).forEach(function (a) { if (a && a.mid && ids.indexOf(a.mid) === -1) ids.push(a.mid); });
         });
+        for (let i = 0; i < ids.length; i++) {
+            out.midias[ids[i]] = await iaConvDecifrar("id", await iaConvPedido(d, "midias", function (s) { return s.get(ids[i]); }));
+        }
+        return out;
     }
 
     /* Monta as mensagens do chat a partir do que foi guardado. manterMid=true só para a conversa "atual" */
@@ -2644,6 +2685,7 @@ function iaExtrairBlocos(texto) {
         if (iaConvRestPromessa) return iaConvRestPromessa;
         iaConvRestPromessa = (async function () {
             try {
+                await iaConvMigrar();
                 const out = await iaConvLerConversa("atual");
                 let restaurou = 0;
                 if (out.reg && !iaHistoricoChat.length) {
@@ -2687,10 +2729,13 @@ function iaExtrairBlocos(texto) {
                 })
             };
         });
+        const dek = SESSAO.dek;
+        const regFonte = await iaConvCifrar(dek, "k", { k: "fonte:" + fonteId, mensagens: lista, salvoEm: Date.now() });
+        for (let i = 0; i < midias.length; i++) midias[i] = await iaConvCifrar(dek, "id", midias[i]);
         const d = await iaConvAbrirDb();
         await new Promise(function (ok, no) {
             const tx = d.transaction(["estado", "midias"], "readwrite");
-            tx.objectStore("estado").put({ k: "fonte:" + fonteId, mensagens: lista, salvoEm: Date.now() });
+            tx.objectStore("estado").put(regFonte);
             midias.forEach(function (r) { tx.objectStore("midias").put(r); });
             tx.oncomplete = function () { ok(); };
             tx.onerror = tx.onabort = function () { no(tx.error || new Error("Falha ao gravar as mídias da conversa.")); };
@@ -2734,6 +2779,8 @@ function iaExtrairBlocos(texto) {
     /* Grava imediatamente quando o navegador vai para segundo plano ou fecha */
     document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") iaConvDescarregar(); });
     window.addEventListener("pagehide", function () { iaConvDescarregar(); });
+    document.addEventListener("erp:bloqueando", function () { iaConvDescarregar(); });
+    document.addEventListener("erp:liberado", function () { iaConvAgendar(); });   /* o que mudou com a tela bloqueada */
 
     /* Markdown da conversa atual (usado por 💾 Salvar Conversa e por ⬇️ Baixar .md) */
     function iaConversaMarkdown() {

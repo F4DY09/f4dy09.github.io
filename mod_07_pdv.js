@@ -111,14 +111,15 @@
 
     function validarPedido() {
         /* Entrada NÃO confiável: limita tamanho e remove caracteres de controle */
-        const txt = gid("val-texto").value.slice(0, 5000).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
+        const txt = gid("val-texto").value.slice(0, 20000).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
         const out = gid("val-resultado");
-        let m = txt.match(/PED:\*?\s*([A-Za-z0-9]+)\|([A-Za-z0-9]+)\|([0-9x;_-]+)\|([A-Za-z0-9]+)/);
-        const g = function (re) { return (txt.match(re) || [])[1] || ""; };
+        const semObs = txt.replace(/^\s*📝.*$/gm, ""); /* o que o cliente escreveu na observação não pode ser lido como dado do pedido */
+        let m = semObs.match(/PED:\*?\s*([A-Za-z0-9]+)\|([A-Za-z0-9]+)\|([0-9x;_-]+)\|([A-Za-z0-9]+)/);
+        const g = function (re) { return (semObs.match(re) || [])[1] || ""; };
         pedidoValido = null;
         let ia = false;
         if (!m) {
-            const mi = txt.match(/PED-IA:\*?\s*([A-Za-z0-9]+)\|([0-9x;_-]+)\|([A-Za-z0-9]+)/);
+            const mi = semObs.match(/PED-IA:\*?\s*([A-Za-z0-9]+)\|([0-9x;_-]+)\|([A-Za-z0-9]+)/);
             if (mi) { ia = true; m = [mi[0], "", mi[1], mi[2], mi[3]]; }
         }
         if (!m) {
@@ -162,12 +163,14 @@
             itens: itens,
             tel: g(/WhatsApp:\*?\s*([\d+()\s-]+)/).replace(/\D/g, "").slice(0, 15),
             agenda: g(/Agendamento:\*?\s*(.+)/).slice(0, 60),
+            trocoPara: brNum(g(/Troco para:\*?\s*R\$\s*([\d.,]+)/)),
             obs: (txt.match(/^\s*📝\s*.+$/gm) || []).map(function (l) { return l.replace(/^\s*📝\s*/, "").slice(0, 200); }).join(" | ")
         };
         out.className = "mt-2 text-sm font-bold text-green-700";
         out.innerHTML = "✅ Íntegro • total pelo seu banco: " + moeda(cent / 100) +
             '<br><span class="font-normal text-gray-700 text-xs">' + itens.map(function (i) { return i.qtd + "x " + esc(i.nome); }).join("<br>") +
-            (pedidoValido.obs ? "<br>📝 " + esc(pedidoValido.obs) : "") + "</span>" +
+            (pedidoValido.obs ? "<br>📝 " + esc(pedidoValido.obs) : "") +
+            (pedidoValido.trocoPara ? "<br>💵 Troco para " + moeda(pedidoValido.trocoPara) : "") + "</span>" +
             (avisos.length ? '<br><span class="text-amber-600">⚠️ ' + avisos.map(esc).join("<br>⚠️ ") + "</span>" : "") +
             '<br><button id="btn-val-reg" type="button" class="bg-green-600 text-white px-3 py-1 rounded mt-2">Registrar em Entregas</button>';
         gid("btn-val-reg").onclick = registrarPedido;
