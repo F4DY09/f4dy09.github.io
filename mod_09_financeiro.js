@@ -1,5 +1,5 @@
 /* =====================================================================
-   ERP_ABP + Agente de IA — mod_financeiro.js
+   aristidesbp_caixa + Agente de IA — mod_financeiro.js
    Módulo: Turnos de Caixa, Resumo por Período, Cupom e Exportação XML NF-e
    Registro no roteador: window.ERP_MODULOS.fin
    Padrão: Plug & Play (IIFE) + Zero Trust
@@ -200,7 +200,7 @@
         const dig = function (t) { return String(t || "").replace(/\D/g, ""); };
         const pag = { Dinheiro: "01", Pix: "17", "Cartão": "03", Outros: "99" };
         let semNCM = 0;
-        let x = '<?xml version="1.0" encoding="UTF-8"?>\n<!-- ERP_ABP: XML apenas para conferência (sem assinatura, tpAmb 2). Não substitui NF-e oficial. -->\n<enviNFe xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00"><idLote>1</idLote>';
+        let x = '<?xml version="1.0" encoding="UTF-8"?>\n<!-- aristidesbp_caixa: XML apenas para conferência (sem assinatura, tpAmb 2). Não substitui NF-e oficial. -->\n<enviNFe xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00"><idLote>1</idLote>';
 
         docs.forEach(function (d, k) {
             x += '<NFe><infNFe versao="4.00"><ide><natOp>VENDA</natOp><mod>55</mod><serie>1</serie><nNF>' + (k + 1) + '</nNF><dhEmi>' + new Date(d.data).toISOString().slice(0, 19) + '-03:00</dhEmi><tpNF>1</tpNF><tpAmb>2</tpAmb><finNFe>1</finNFe></ide>' +

@@ -1,6 +1,6 @@
 # aristidesbp_caixa
 
-> Documentação do projeto · versão `v2312261002` · nome anterior: ERP_ABP (o projeto no Supabase ainda usa esse nome)
+> Documentação do projeto · versão `v2312261017` · nome anterior: ERP_ABP (o projeto no Supabase ainda usa esse nome)
 
 O **aristidesbp_caixa** é um sistema de gestão para comércio em geral (lojas, lanchonetes, prestadores de serviço) que roda direto no navegador do celular, tablet ou computador. Ele funciona **sem internet**, pode ser instalado como aplicativo (PWA) e guarda os dados no próprio aparelho, protegidos por senha.
 
@@ -14,8 +14,7 @@ O **aristidesbp_caixa** é um sistema de gestão para comércio em geral (lojas,
 4. [Índice de arquivos](#4-índice-de-arquivos)
 5. [Índice de funções JS](#5-índice-de-funções-js)
 6. [Funções do banco (SQL)](#6-funções-do-banco-sql)
-7. [Relatório de problemas encontrados](#7-relatório-de-problemas-encontrados)
-8. [Checklist de tarefas](#8-checklist-de-tarefas)
+7. [Checklist de tarefas](#7-checklist-de-tarefas)
 
 ---
 
@@ -71,7 +70,7 @@ O **aristidesbp_caixa** é um sistema de gestão para comércio em geral (lojas,
 
 ## 4. Índice de arquivos
 
-O projeto tem 21 arquivos.
+Arquivos do sistema e do projeto. O antigo `mod_04_console.js` (console de desenvolvimento) não faz parte do site.
 
 | Arquivo | Para que serve |
 |---|---|
@@ -79,7 +78,6 @@ O projeto tem 21 arquivos.
 | `mod_01_avisos.js` | Tela de avisos (backup, sincronização, responsabilidade, contato). **Não é carregado**: o `index.html` usa a cópia interna. |
 | `mod_02_configs.js` | Configurações, senha, backup local e na nuvem, mesclagem e assistente do atendente virtual no Supabase. |
 | `mod_03_agente.js` | Agente de IA: conexões, chat, Fontes/Skills, anexos, áudio, voz e conversas salvas. |
-| `mod_04_console.js` | Console de desenvolvimento no celular. **Remover na versão do cliente.** |
 | `mod_05_loja.js` | Dados da loja: identidade, contato, Pix, dados fiscais, banner e logo. |
 | `mod_06_produtos.js` | Produtos, opções, leitor de código, NF-e de compra e gerador simples de catálogo. |
 | `mod_07_pdv.js` | Venda de balcão, validação de pedidos do WhatsApp, peso e sangria. |
@@ -157,7 +155,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | Função | Para que serve |
 |---|---|
 | `derivar` | Transforma a senha em verificador e chave. |
-| `trocarSenhaSegura` | Troca a senha com segurança. **Nenhuma tela usa.** |
+| `trocarSenhaSegura` | Troca a senha com segurança, numa única gravação. |
 | `lkLer` / `lkGravar` | Lê e grava as tentativas erradas. |
 | `lockAplicarEspera` | Aplica a espera após erro de senha. |
 | `lockModo` | Alterna entre criar senha e entrar. |
@@ -194,12 +192,13 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | Função | Para que serve |
 |---|---|
 | `salvarConfigsGerais` | Salva Mercado Pago, tema, console e Supabase. |
-| `alterarSenhaLocal` | Troca a senha do painel (ver A1). |
+| `alterarSenhaLocal` | Tela de troca de senha; usa `trocarSenhaSegura`. |
 | `apagarBancoLocal` | Oferece backup e apaga o banco. |
 | `filtrarRegistrosBackup` | Escolhe o que entra no backup; a senha nunca entra. |
 | `exportarBackup` 🌐 | Baixa o backup em JSON. |
-| `gravarContexto` | Grava uma Fonte importada. |
-| `mesclarContextos` | Junta Fontes do backup sem repetir. |
+| `anexoValido` | Aceita só anexo de imagem ou PDF. |
+| `mesclarContextos` | Junta Fontes e anexos do backup sem repetir. |
+| `limparLancamento` / `mesclarLancamentos` | Confere e mescla as contas do Controle de Caixa. |
 | `mesclarBackupTexto` | Mescla o backup com os dados atuais. |
 | `mesclarBackupArquivo` | Lê o arquivo escolhido e mescla. |
 | `baixarExemploUnificado` 🌐 | Baixa dados de exemplo. |
@@ -387,33 +386,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | `aguardarLogin` | Carrega o agente após o login. |
 | `ERP_MODULOS.agente.desenhar` (`preencherPadrao`) | Desenha a tela; preenche o provedor. |
 
-### 5.5 `mod_04_console.js`
-
-| Função | Para que serve |
-|---|---|
-| `ocultar` | Esconde chaves e senhas no log. |
-| `tipoObj` / `ehErro` / `semQuery` / `nomeArq` | Tipo do valor, teste de erro, URL sem parâmetros, nome do arquivo. |
-| `descErro` / `descNo` / `fmt` / `montar` | Transforma erro, elemento e valores em texto. |
-| `add` | Registra uma linha. |
-| `console.*` e `fetch` substituídos | Espelham mensagens e falhas de rede. |
-| `diagnostico` | Informações do aparelho. |
-| `carregarHist` / `salvarHist` / `navHist` | Histórico de comandos. |
-| `avaliar` / `executar` | Executa JS digitado (ver B1). |
-| `caminhoEl` / `inspecionar` (`handler`) | Mostra dados do elemento tocado. |
-| `enviarAoChat` | Manda o log ao agente. |
-| `lerFlutuante` / `gravarFlutuante` / `definirFlutuante` / `rotuloFlut` | Modo flutuante. |
-| `el` / `btn` / `banner` / `hora` | Cria elemento, botão, aviso e horário. |
-| `passa` / `linha` / `atualizarSelo` | Filtra, desenha linha, conta erros. |
-| `criarVisao` / `acrescentarEm` / `distribuir` / `renderizar` | Mostra o log nas telas abertas. |
-| `textoDe` / `textoVisivel` / `copiarParaClipboard` / `copiar` | Extrai e copia o log. |
-| `limpar` | Apaga o log. |
-| `aplicarBotao` / `abrir` / `fechar` | Botão 🐞 e painel. |
-| `rotuloRede` / `atualizarToggles` / `atualizarRedeBotoes` | Rótulos dos botões. |
-| `montarBarra` / `montarInterativo` / `montarUI` / `desenharTela` | Monta as partes da tela. |
-| `registrar` / `iniciar` | Registra o módulo e inicia. |
-| `ErpConsole` 🌐 | Atalhos do console para outros scripts. |
-
-### 5.6 `mod_05_loja.js`
+### 5.5 `mod_05_loja.js`
 
 | Função | Para que serve |
 |---|---|
@@ -422,7 +395,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | `salvarDadosLoja` | Salva os dados da loja. |
 | `ERP_MODULOS.cfg.desenhar` | Desenha a tela. |
 
-### 5.7 `mod_06_produtos.js`
+### 5.6 `mod_06_produtos.js`
 
 | Função | Para que serve |
 |---|---|
@@ -445,7 +418,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | `exportarHTMLCompleto` 🌐 | Gera o catálogo simples (o atalho global é trocado pelo `mod_11`). |
 | `ERP_MODULOS.catalogo.desenhar` | Desenha a tela. |
 
-### 5.8 `mod_07_pdv.js`
+### 5.7 `mod_07_pdv.js`
 
 | Função | Para que serve |
 |---|---|
@@ -464,7 +437,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | `registrarSangria` | Registra saída de dinheiro. |
 | `ERP_MODULOS.pdv.desenhar` | Desenha a tela. |
 
-### 5.9 `mod_08_entregas.js`
+### 5.8 `mod_08_entregas.js`
 
 | Função | Para que serve |
 |---|---|
@@ -475,7 +448,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | `entRender` | Lista com filtros. |
 | `ERP_MODULOS.ent.desenhar` | Desenha a tela. |
 
-### 5.10 `mod_09_financeiro.js`
+### 5.9 `mod_09_financeiro.js`
 
 | Função | Para que serve |
 |---|---|
@@ -490,7 +463,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | `finRender` | Atualiza a tela. |
 | `ERP_MODULOS.fin.desenhar` | Desenha a tela. |
 
-### 5.11 `mod_10_clientes.js`
+### 5.10 `mod_10_clientes.js`
 
 | Função | Para que serve |
 |---|---|
@@ -502,7 +475,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | `clientesRender` | Lista com busca. |
 | `ERP_MODULOS.clientes.desenhar` | Desenha a tela. |
 
-### 5.12 `mod_11_gerador.js`
+### 5.11 `mod_11_gerador.js`
 
 | Função | Para que serve |
 |---|---|
@@ -527,7 +500,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | `chips`, `grid` | Categorias e produtos. |
 | `czSel`, `czUp`, `abrirCustom` | Tela de personalização. |
 
-### 5.13 `mod_12_controlecaixa.js`
+### 5.12 `mod_12_controlecaixa.js`
 
 | Função | Para que serve |
 |---|---|
@@ -551,7 +524,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | `caixaRegistrarDeExtracao` | Grava o que a IA leu, após confirmação. |
 | `ERP_MODULOS.caixa.desenhar` | Desenha a tela. |
 
-### 5.14 `mod_13_dashboard.js`
+### 5.13 `mod_13_dashboard.js`
 
 | Função | Para que serve |
 |---|---|
@@ -562,7 +535,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | `cardHtml` / `linhaLancHtml` / `linhaProdHtml` / `linhaEstoqueHtml` / `avisosCompactoHtml` | Partes da tela. |
 | `ERP_MODULOS.dashboard.desenhar` | Desenha o painel. |
 
-### 5.15 `sw.js`
+### 5.14 `sw.js`
 
 Não tem funções com nome; tem três eventos.
 
@@ -596,133 +569,9 @@ O SQL v4 do atendente (dentro do `mod_02`) cria outras três: `ia_registrar_uso`
 
 ---
 
-## 7. Relatório de problemas encontrados
+## 7. Checklist de tarefas
 
-### 7.1 Resumo
-
-**O sistema ainda não está pronto para clientes.** A base de segurança é boa, mas há perda de dados na restauração do backup e botões que não funcionam. Para uso próprio, corrija antes os itens **A1 a A4**.
-
-| Alta | Média | Baixa | Total |
-|---|---|---|---|
-| 11 | 34 | 13 | 58 |
-
-**Provas:** **[E]** trecho do código executado nesta auditoria · **[C]** visto no código · **[S]** consultado no Supabase.
-
-### 7.2 Gravidade alta
-
-| ID | Onde | Problema e efeito | Correção | Prova |
-|---|---|---|---|---|
-| A1 | `mod_02` `alterarSenhaLocal` | A troca de senha grava primeiro um registro **sem a chave dos dados** e avisa "sucesso" antes de regravá-la. Se o app fechar nesse instante, todos os dados ficam ilegíveis. Também aceita 6 caracteres; o login exige 8. | Usar `trocarSenhaSegura`, que já existe no `index.html`. | [E] |
-| A2 | `mod_02` `mesclarBackupTexto` | A restauração **ignora os lançamentos** do Controle de Caixa. O backup os contém, mas contas e parcelas não voltam. | Incluir `lancamentos` na mesclagem, ficando com o `atualizadoEm` mais recente. | [E] |
-| A3 | `mod_02` `mesclarContextos` | De vários anexos do caixa, só **o primeiro** é importado, com outro número, então o lançamento perde a ligação com ele. | Comparar pelo `uid` e atualizar o `anexoId`. | [E] |
-| A4 | `mod_13` | O botão **"Fazer backup agora" do Painel não funciona**: chama `executarSeguro`, que só existe dentro do módulo de avisos. | Chamar `window.exportarBackup` com verificação. | [E] |
-| A5 | `mod_03`, `mod_12` | Conversas do agente (com imagens e áudios) e rascunho do caixa ficam **sem criptografia** em bancos separados. "Apagar banco" e "Esqueci a senha" não os apagam: a conversa antiga reaparece para o próximo usuário. | Cifrar com a chave da sessão e apagar os três bancos juntos. | [C] |
-| A6 | `mod_06`, `mod_11` | No catálogo, a **observação do cliente** ("sem cebola") e o **troco** são digitados mas não vão na mensagem. A mensagem também não lista os itens de forma legível. | Incluir itens, linhas `📝` e troco no texto enviado. | [C] |
-| A7 | `mod_08`, `mod_09` | Entrega recebida em **dinheiro não entra no turno**. O caixa fecha com sobra falsa. | Gravar o turno no recebimento e somá-lo no fechamento. | [E] |
-| A8 | `mod_02`, `mod_08`, `mod_09` | O financeiro importado de um backup não é validado e a quantidade do item vai para a tela sem proteção. Um arquivo adulterado **executa código** no painel, onde estão as chaves de IA. | Validar tudo ao importar e converter `qtd` em número. | [E] |
-| A9 | `mod_03` | As chaves de IA ficam no aparelho e são usadas direto do navegador. | Em produção, mover para uma Edge Function com login. | [C] |
-| A10 | `mod_02` (Edge Function v4) | O modo `testeReal` chama a IA **sem login e sem limite de uso**. Quem souber o endereço gasta a sua cota. | Exigir login ou segredo, ou remover. | [C] |
-
-### 7.3 Gravidade média
-
-| ID | Onde | Problema e efeito | Correção | Prova |
-|---|---|---|---|---|
-| M1 | `mod_06`, `mod_12`, `mod_13` | "Hoje" é calculado no horário de Londres. **Após as 21h em Belém** já conta como amanhã: conta vence antes e pagamento sai com data errada. | Usar a data local. | [E] |
-| M2 | `mod_09` | O XML grava hora de Londres com fuso `-03:00`: venda das 22:30 sai como 01:30 do dia seguinte. | Converter para a hora local. | [E] |
-| M3 | `mod_03` `iaChamarComFallback` | Se uma IA demora mais de 90 s, o sistema entende como **cancelamento do usuário** e não tenta a próxima. | Diferenciar tempo esgotado de cancelamento. | [E] |
-| M4 | `mod_13` | O Painel **sempre mostra turno "Fechado"**: a função `turnoAberto` não é visível fora do PDV e do Financeiro. | Mover `turnoAberto` para o núcleo. | [E] |
-| M5 | `mod_07`, `mod_09` | Após mesclar backup, um aparelho usa o **turno aberto de outro**. | Filtrar pelo aparelho (`dev`). | [E] |
-| M6 | `mod_07` `pdvQtd` | O botão **+** vende acima do estoque; só a primeira inclusão confere. | Repetir a conferência. | [E] |
-| M7 | `mod_07` `pdvAdd` | O PDV ignora opções e adicionais e vende item "sob orçamento" por R$ 0,00. | Abrir escolha de opções e pedir o preço. | [C] |
-| M8 | `mod_07`, `mod_09` | Não há como cancelar ou estornar uma venda do PDV. | Criar cancelamento com devolução de estoque. | [C] |
-| M9 | `mod_09` `fecharTurno` | Com o campo vazio, fecha o turno com **R$ 0,00 contado**, sem confirmar e sem desfazer. | Exigir valor e confirmação. | [C] |
-| M10 | `mod_09` `finRender` | Digitar na busca apaga o fundo ou o valor contado já preenchido. | Atualizar só a lista. | [C] |
-| M11 | `mod_12` `caixaDarBaixa` | Só marca como pago se um arquivo for escolhido. **Sem comprovante, não dá para dar baixa.** | Perguntar se deseja anexar. | [C] |
-| M12 | `mod_03`, `mod_12` | Anexos do caixa aparecem nas Fontes como "Sem título" e podem ser apagados ou sobrescritos por ali. | Ignorar `tipoRegistro` `anexoCaixa`. | [C] |
-| M13 | `mod_13` | "Saldo do mês" soma só o Controle de Caixa, sem PDV nem pedidos. | Somar tudo ou mudar o rótulo. | [C] |
-| M14 | `mod_02`, `mod_11` | O passo "Baixar catálogo pronto com o chat" gera o arquivo **sem o chat**, se a opção de IA não estiver marcada no Gerador. | Forçar a IA nesse botão. | [C] |
-| M15 | `mod_06` | "Gerar catálogo" em Produtos usa a versão antiga e ignora foto, IA e demais escolhas do Gerador. | Chamar `window.exportarHTMLCompleto`. | [C] |
-| M16 | `mod_11` `iniciarWidgetIA` | O chat do catálogo ignora o encaminhamento de serviços ao WhatsApp e não envia nome e endereço do pedido da IA. | Usar a lógica do `chat.js` v4. | [C] |
-| M17 | `mod_06`, `mod_11` | O cliente não consegue **remover item da sacola** nem mudar a quantidade depois. | Botões − e + na sacola. | [C] |
-| M18 | `mod_06` `agruparVariacoes` | Ao agrupar tamanhos, o estoque e o código das outras variações se perdem. | Transferir o saldo e avisar. | [C] |
-| M19 | `mod_06` `nfSalvar` | Importar a mesma NF-e duas vezes dobra o estoque. | Guardar a chave de acesso e recusar repetição. | [C] |
-| M20 | `mod_02` | O backup "com chaves" expõe as chaves de IA, mas a restauração **nunca as lê**. O da nuvem as inclui sem perguntar. | Não exportar chaves. | [C] |
-| M21 | `mod_03`, `mod_02` | Fontes são gravadas em texto puro e só cifradas no próximo bloqueio ou login. | Usar `ctxGravar`. | [C] |
-| M22 | `index.html`, `mod_03` | O `index.html` chama `agenteAoBloquear`, que não existe. Ao bloquear, microfone e voz podem continuar, e conversa e chaves seguem na memória. | Criar a função e limpar tudo. | [C] |
-| M23 | `index.html` | `style.css` é chamado, mas **não está no projeto**. | Enviar o arquivo ou remover a linha. | [C] |
-| M24 | `index.html` (CSS) | Faltam classes usadas nos módulos (`bg-gray-700`, `bg-purple-700`, `bg-green-900`, `border-red-600`, `grid-cols-3`). Imprimir, 💬 e "Substituir todas" ficam com **texto branco sem fundo**. Pode mudar se o `style.css` ausente as tiver. | Acrescentar as classes. | [E] |
-| M25 | `index.html` | Nunca pede armazenamento persistente; o navegador pode apagar os dados por falta de espaço. | Chamar `navigator.storage.persist()`. | [C] |
-| M26 | `index.html` | Cada venda regrava todo o histórico num só registro, e isso fica mais lento com o tempo. | Um registro por venda. | [C] |
-| M27 | Vários | Ids criados com data e hora podem coincidir entre aparelhos. | Usar UUID. | [C] |
-| M28 | `mod_02` (SQL v4) | `catalogo_sincronizar` pode ser chamada sem login, só com o token, e a função de borda aceita qualquer site por padrão. | Exigir login e fixar o domínio. | [C] |
-| M29 | `index.html` | A CSP libera `unsafe-inline`, o que permite o efeito de A8, e `localhost`. | Tirar scripts embutidos na versão do cliente. | [E] |
-| M30 | Avisos, `mod_10` | Dizem que não há cópia em servidor, o que deixa de ser verdade com backup na nuvem ou banco online. Faltam telas de consentimento, exportação e anonimização. | Reescrever e criar as telas LGPD. | [C] |
-
-### 7.4 Banco online
-
-| ID | Grav. | Problema e efeito | Correção | Prova |
-|---|---|---|---|---|
-| D1 | Alta | O app **não usa** este banco. As 18 tabelas existem, com RLS e 0 linhas, e não há Edge Function publicada. O chat do catálogo também não funciona neste projeto. | Fazer login e sincronização. | [S] |
-| D2 | Média | `lancamentos` não tem parcelas, código de barras nem anexo, e usa receita/despesa em vez de entrada/saída. `pedidos` não tem data de entrega, de pagamento nem baixa de estoque. | Ajustar antes de sincronizar. | [C] |
-| D3 | Média | O papel `caixa` não pode movimentar estoque; assim, não conseguiria confirmar uma entrega com baixa. | Criar função `confirmar_entrega`. | [C] |
-| D4 | Média | `registrar_venda` confere a soma, mas **não compara com o preço cadastrado**. Um caixa pode vender por qualquer valor. | Comparar e registrar o desconto. | [C] |
-| D5 | Média | O próprio agente informa o risco da proposta e pode declarar "baixo" para algo alto. | Definir o risco no banco. | [C] |
-| D6 | Baixa | O verificador mostra 4 avisos sobre funções `SECURITY DEFINER`. Elas conferem permissão por dentro. | Nenhuma; manter registrado. | [S] |
-
-### 7.5 Gravidade baixa
-
-| ID | Onde | Problema | Correção | Prova |
-|---|---|---|---|---|
-| B1 | `mod_04` | Executar código, Storage, Banco e Info **não funcionam**: a CSP bloqueia. | Remover esses botões ou o módulo. | [E] |
-| B2 | `index.html` | Painel e Caixa faltam em `TITULOS`: o menu não os destaca. Os nomes em `ARQUIVOS_MODULOS` são antigos. | Atualizar as listas. | [C] |
-| B3 | `mod_01` | Arquivo sem uso, com cópia no `index.html`. | Manter só um. | [C] |
-| B4 | Vários | Código repetido: `hashPedido` (4×), `rotuloStatus` (3×), `turnoAberto`, `fmtTel`, `lerCodigo`, `dadosPublicos`, `hojeISO`, `fmtData` (2×). | Mover para o núcleo. | [C] |
-| B5 | `mod_03` | A CSP bloqueia endereço próprio em `custom_openai`. Não há botão para editar conexão, embora o código exista. | Liberar o domínio; criar o botão. | [C] |
-| B6 | `mod_03` | Os modelos padrão, como `claude-3-5-sonnet-latest` e `grok-2-latest`, são de gerações antigas. Não testei se ainda respondem. | Conferir em cada provedor. | [C] |
-| B7 | `mod_03` | Com muitas Fontes no modo Completa, o corte em 42 mil caracteres pode eliminar a regra de leitura de boletos, que vem no fim. | Colocar a regra no início. | [C] |
-| B8 | `mod_09` | Cupom de pedido pago ainda diz "Pagamento na entrega/conferir". | Mostrar a forma paga. | [C] |
-| B9 | Vários | Backup, catálogo, XML e SQL não seguem o padrão `nome_v+data+hora.tipo`. | Usar uma única função de nome. | [C] |
-| B10 | `index.html` | As instruções internas para a IA vão junto na página pública. | Mover para arquivo separado. | [C] |
-| B11 | `mod_02` | O link do Mercado Pago é salvo sem conferir HTTPS (no Gerador é conferido). | Usar `ehHttps`. | [C] |
-| B12 | `mod_02` | Backup na nuvem usa 200 mil iterações; o login usa 600 mil. | Subir para 600 mil em novo formato. | [C] |
-
-### 7.6 O que está bom
-
-- Banco local com AES-256-GCM e chave aleatória protegida pela senha.
-- Bloqueio por inatividade, espera após erro, biometria e proteção contra aba dupla.
-- Uso consistente de `esc()` nas telas; a exceção relevante é A8.
-- Recusa de chave secreta do Supabase no app.
-- Preço dos pedidos do WhatsApp recalculado pelo cadastro.
-- RLS em todas as tabelas do banco online; vendas e auditoria protegidas contra alteração.
-- Biblioteca externa ZXing com verificação de integridade (SRI).
-
-### 7.7 Correções à auditoria de 19/12/2026
-
-- **S4** dizia que o console executa qualquer código. No `index.html` atual, a CSP impede (B1).
-- **S5** dizia não ter visto SRI. Ele existe nos dois pontos que carregam o ZXing.
-- **S13** listava seis módulos não lidos. Todos foram lidos agora.
-
-### 7.8 Ordem recomendada
-
-1. **Não perder dados:** A1, A2, A3, M11, M12.
-2. **Vender e fechar o caixa certo:** A4, A6, A7, M1, M4 a M10.
-3. **Proteger:** A5, A8, M20 a M22.
-4. **Catálogo e IA:** M3, M14 a M17, M23, M24.
-5. **Antes de vender o sistema:** D1 a D5, A9, A10, M28 a M30 e retirada do `mod_04`.
-
-### 7.9 Como foi verificado
-
-- **Lidos por completo:** os 18 arquivos de texto. Nos 3 ícones, conferi que as dimensões batem com o manifesto.
-- **Executado [E]:** trechos dos módulos reproduzidos em testes isolados, no Node (fuso de Belém) e no Google Chrome. Em A7, o teste reproduziu só o cálculo do fechamento.
-- **Consultado [S]:** migrações, tabelas, avisos de segurança e funções de borda, sem alterar nada.
-- **Não verificado:** o app inteiro rodando, com cliques reais; instalação como aplicativo; câmera, microfone e biometria; respostas dos provedores de IA; impressão; e as regras do banco com usuários reais.
-- **Índice de funções:** feito por leitura, não por ferramenta automática.
-
-Nenhum arquivo do sistema foi alterado nesta auditoria.
-
-## 8. Checklist de tarefas
-
-Atualizado em 23/12/2026. Os códigos (A1, M1, D1, B1…) são os da seção 7. Para marcar uma tarefa como feita, troque `[ ]` por `[x]`.
+Atualizado em 23/12/2026. Os códigos (A1, M1, D1, B1…) são os do relatório da auditoria, guardado fora deste repositório. Para marcar uma tarefa como feita, troque `[ ]` por `[x]`.
 
 > ⚠️ Enquanto a Etapa 2 não terminar, use só dados de teste.
 
@@ -735,16 +584,16 @@ Atualizado em 23/12/2026. Os códigos (A1, M1, D1, B1…) são os da seção 7. 
 ### Etapa 1: acabamento do site
 
 - [ ] Criar e enviar os 3 ícones novos
-- [ ] Trocar "ERP_ABP" por "aristidesbp_caixa" nas telas e no app instalado, sem mudar o nome interno do banco, para não perder dados
-- [ ] Remover o Console e a chamada ao `style.css`, que não existe (M23, B1)
-- [ ] Incluir `mod_12` e `mod_13` na lista offline do `sw.js`
-- [ ] Tirar o relatório de falhas (seção 7) do README público
+- [x] Trocar "ERP_ABP" por "aristidesbp_caixa" nas telas e no app instalado, sem mudar o nome interno do banco, para não perder dados
+- [x] Remover o Console e a chamada ao `style.css`, que não existia (M23, B1)
+- [x] Incluir `mod_12` e `mod_13` na lista offline do `sw.js`
+- [x] Tirar o relatório de falhas do README público
 
 ### Etapa 2: urgente, antes de usar dados reais
 
-- [ ] Troca de senha que pode deixar os dados ilegíveis (A1)
-- [ ] Restauração que perde lançamentos e anexos (A2, A3)
-- [ ] Botão "Fazer backup agora" do Painel, que dá erro (A4)
+- [x] Troca de senha que pode deixar os dados ilegíveis (A1)
+- [x] Restauração que perde lançamentos e anexos (A2, A3)
+- [x] Botão "Fazer backup agora" do Painel, que dá erro (A4)
 - [ ] Conversas do agente e rascunho do caixa sem criptografia (A5)
 - [ ] Observação e troco que não chegam no pedido (A6)
 - [ ] Entrega em dinheiro fora do caixa (A7)

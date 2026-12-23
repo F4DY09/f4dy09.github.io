@@ -1,5 +1,5 @@
 /* =====================================================================
-   ERP_ABP + Agente de IA — mod_13_dashboard.js
+   aristidesbp_caixa + Agente de IA — mod_13_dashboard.js
    Módulo: Painel (tela inicial) — contas e produtos vencendo, saldo do
    mês, turno aberto.
    Registro no roteador: window.ERP_MODULOS.dashboard
@@ -192,7 +192,11 @@
                     (estoqueBaixo.length ? estoqueBaixo.slice(0, 8).map(linhaEstoqueHtml).join("") : '<p class="text-xs text-gray-500">Nenhum produto abaixo do mínimo.</p>') +
                 '</div>';
 
-            gid("btn-dash-bkp").onclick = function () { executarSeguro("exportarBackup", "O módulo de Backup ainda será instalado."); };
+            gid("btn-dash-bkp").onclick = function () { if (typeof window.exportarBackup !== "function") return mostrarAlerta("Backup indisponível: o módulo de Configurações não carregou.", "erro");
+                Promise.resolve().then(window.exportarBackup).catch(function (e) {
+                    console.error(e);
+                    mostrarAlerta("Erro ao gerar o backup: " + e.message, "erro");
+                }); };
             root.onclick = function (ev) {
                 const b = ev.target.closest("[data-ir]");
                 if (b && typeof mostrarAba === "function") mostrarAba(b.getAttribute("data-ir"));

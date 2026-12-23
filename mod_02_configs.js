@@ -1,5 +1,5 @@
 /* =====================================================================
-   ERP_ABP + Agente de IA — mod_02_configs.js
+   aristidesbp_caixa + Agente de IA — mod_02_configs.js
    Módulo: Configurações Gerais, Segurança, Backup/Sync, Nuvem (CBK1) e Assistente Supabase v4
    Padrão: Plug & Play (IIFE) + Zero Trust
    ===================================================================== */
@@ -12,7 +12,7 @@
     const NUVEM = { token: null, uid: null };
 
     const SQL_BACKUP = [
-        "-- supabase_backup.sql — Backup criptografado na nuvem (ERP_ABP)",
+        "-- supabase_backup.sql — Backup criptografado na nuvem (aristidesbp_caixa)",
         "insert into storage.buckets (id, name, public, file_size_limit)",
         "values ('backups', 'backups', false, 52428800)",
         "on conflict (id) do update set public = false;",
@@ -54,27 +54,23 @@
         mostrarAlerta("Configurações gerais salvas!", "sucesso");
     }
 
+    /* A troca fica toda no núcleo (trocarSenhaSegura): o registro da senha é gravado
+       uma única vez, já com a chave dos dados embrulhada. */
     async function alterarSenhaLocal() {
-        if (!SESSAO.chave) return mostrarAlerta("Sessão bloqueada ou sem WebCrypto.", "erro");
-        const atual = gid("sen-atual").value;
-        const nova = gid("sen-nova").value;
-        const reg = await regLer(4);
-
-        if (!reg) return mostrarAlerta("Nenhuma senha cadastrada.", "erro");
-        if ((await derivar(atual, unb64(reg.salt))).v !== reg.v) {
-            return mostrarAlerta("Senha atual incorreta.", "erro");
+        if (!SESSAO.dek) return mostrarAlerta("Sessão bloqueada ou sem WebCrypto.", "erro");
+        const btn = gid("btn-sen-alt");
+        if (btn.disabled) return;
+        btn.disabled = true;
+        try {
+            await trocarSenhaSegura(gid("sen-atual").value, gid("sen-nova").value);
+            gid("sen-atual").value = "";
+            gid("sen-nova").value = "";
+            mostrarAlerta("Senha alterada com sucesso!", "sucesso");
+        } catch (e) {
+            mostrarAlerta(e.message || "Não foi possível trocar a senha.", "erro");
+        } finally {
+            btn.disabled = false;
         }
-        if (nova.length < 6) {
-            return mostrarAlerta("A nova senha precisa ter pelo menos 6 caracteres.", "erro");
-        }
-
-        const salt = crypto.getRandomValues(new Uint8Array(16));
-        const d = await derivar(nova, salt);
-        await regGravar(4, { salt: b64(salt), v: d.v });
-        SESSAO.chave = d.chave;
-        gid("sen-atual").value = "";
-        gid("sen-nova").value = "";
-        mostrarAlerta("Senha alterada com sucesso!", "sucesso");
     }
 
     async function apagarBancoLocal() {
@@ -119,39 +115,97 @@
         mostrarAlerta("Backup gerado" + (comChaves ? " (com chaves de IA)!" : " (sem chaves)!"), "sucesso");
     }
 
-    function gravarContexto(rec) {
-        return new Promise(function (ok, no) {
-            const tx = db.transaction(["contexto"], "readwrite");
-            tx.objectStore("contexto").put(rec);
-            tx.oncomplete = ok;
-            tx.onerror = function () { no(new Error("Erro ao gravar contexto")); };
-        });
+    /* Só imagem comum ou PDF: o anexo é aberto numa aba do próprio app, então HTML e SVG são recusados. */
+    function anexoValido(c) {
+        return typeof c.dados === "string" && /^data:(image\/(png|jpe?g|webp|gif|bmp)|application\/pdf);base64,/i.test(c.dados);
     }
 
-    async function mesclarContextos(lista) {
-        if (!Array.isArray(lista) || !lista.length) return 0;
-        const atuais = await lerTabela("contexto");
-        const vistos = {};
-        let n = 0;
-        atuais.forEach(function (x) { vistos[(x.titulo || "") + "|" + String(x.conteudo || "").length] = 1; });
+    /* Junta as Fontes e os anexos do backup. 'anexosUsados' = { idNoBackup: 1 } dos anexos que
+       algum lançamento vai usar. Devolve { n, mapa }, com mapa[idNoBackup] = id neste aparelho. */
+    async function mesclarContextos(lista, anexosUsados) {
+        const res = { n: 0, mapa: {} };
+        if (!Array.isArray(lista) || !lista.length) return res;
+        const chaveFonte = function (x) { return (x.titulo || "") + "|" + String(x.conteudo || "").length; };
+        const chaveAnexo = function (x) { return x.uid ? "u|" + x.uid : "s|" + x.lancId + "|" + x.criadoEm + "|" + String(x.dados || "").length; };
+        const fontes = {}, anexos = {};
+        (await lerTabela("contexto")).forEach(function (x) {
+            if (x.tipoRegistro === "anexoCaixa") anexos[chaveAnexo(x)] = x.id;
+            else fontes[chaveFonte(x)] = 1;
+        });
         for (let i = 0; i < lista.length; i++) {
             const c = lista[i];
-            const k = (c.titulo || "") + "|" + String(c.conteudo || "").length;
-            if (vistos[k]) continue;
+            if (!c || typeof c !== "object") continue;
             const novo = Object.assign({}, c);
             delete novo.id;
-            await gravarContexto(novo);
-            vistos[k] = 1;
-            n++;
+            if (c.tipoRegistro === "anexoCaixa") {
+                if (!anexosUsados || !anexosUsados[c.id] || !anexoValido(c)) continue;
+                const ka = chaveAnexo(c);
+                if (!(ka in anexos)) anexos[ka] = await ctxGravar(novo);
+                res.mapa[c.id] = anexos[ka];
+                continue;
+            }
+            const kf = chaveFonte(c);
+            if (fontes[kf]) continue;
+            await ctxGravar(novo);
+            fontes[kf] = 1;
+            res.n++;
         }
-        return n;
+        return res;
+    }
+
+    /* Confere e limpa um lançamento vindo de arquivo. Devolve null se não servir. */
+    function limparLancamento(x) {
+        if (!x || typeof x !== "object") return null;
+        const num = function (v) { const n = Number(v); return isFinite(n) ? n : 0; };
+        const txt = function (v) { return v == null ? "" : String(v); };
+        const data = function (v) { return /^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v : ""; };
+        const id = num(x.id), p = x.parcela || {};
+        if (!id) return null;
+        return {
+            id: id, dev: txt(x.dev), tipo: x.tipo === "entrada" ? "entrada" : "saida",
+            descricao: txt(x.descricao), categoria: txt(x.categoria), codigoBarras: txt(x.codigoBarras),
+            valor: num(x.valor), dataVencimento: data(x.dataVencimento), dataPagamento: data(x.dataPagamento),
+            status: x.status === "pago" ? "pago" : "previsto",
+            grupoId: num(x.grupoId) || null,
+            parcela: { numero: num(p.numero) || 1, total: num(p.total) || 1 },
+            anexoId: num(x.anexoId) || null,
+            anexoTipo: x.anexoTipo === "comprovante" ? "comprovante" : (x.anexoId ? "boleto" : null),
+            anexoFormato: x.anexoFormato === "pdf" ? "pdf" : (x.anexoId ? "imagem" : null),
+            criadoEm: num(x.criadoEm), atualizadoEm: num(x.atualizadoEm)
+        };
+    }
+
+    /* Mescla os lançamentos do Controle de Caixa: vence o mais recente (atualizadoEm).
+       Não grava nada; devolve a lista final, os que vieram do backup e os anexos que sobraram. */
+    function mesclarLancamentos(locais, recebidos, removidos) {
+        const chave = function (x) { return (x.dev || "") + ":" + x.id; };
+        const mapa = new Map(), sobras = [];
+        const r = { lista: [], doBackup: [], sobras: sobras, add: 0, upd: 0 };
+        (locais || []).forEach(function (l) { mapa.set(chave(l), l); });
+        (Array.isArray(recebidos) ? recebidos : []).forEach(function (bruto) {
+            const x = limparLancamento(bruto);
+            if (!x) return;
+            const k = chave(x), l = mapa.get(k);
+            if (removidos[k] >= x.atualizadoEm) return;
+            if (!l) r.add++;
+            else if (x.atualizadoEm > (l.atualizadoEm || 0)) { r.upd++; if (l.anexoId) sobras.push(l.anexoId); }
+            else return;
+            mapa.set(k, x);
+            r.doBackup.push(x);
+        });
+        mapa.forEach(function (l, k) {
+            if (removidos[k] >= (l.atualizadoEm || 0)) { if (l.anexoId && r.doBackup.indexOf(l) === -1) sobras.push(l.anexoId); }
+            else r.lista.push(l);
+        });
+        r.doBackup = r.doBackup.filter(function (x) { return mapa.get(chave(x)) === x; });
+        return r;
     }
 
     async function mesclarBackupTexto(textoJson) {
         const d = JSON.parse(textoJson);
         const formatosOk = ["erp-abp-backup", "cardapio-backup", "agente-ia-backup"];
         if (formatosOk.indexOf(d.formato) === -1) {
-            throw new Error("Arquivo inválido: use um Backup gerado pelo ERP_ABP.");
+            throw new Error("Arquivo inválido: use um Backup gerado pelo aristidesbp_caixa.");
         }
 
         const reg = function (id) {
@@ -227,12 +281,34 @@
             });
         });
 
-        const ctxN = await mesclarContextos(d.contextos);
+        /* 5) Controle de Caixa: vence o lançamento mais recente, e cada um leva o seu anexo */
+        const lrem = {};
+        [rf.lancRemovidos, fin.lancRemovidos].forEach(function (o) {
+            Object.keys(o || {}).forEach(function (k) { const t = Number(o[k]); if (t > 0) lrem[k] = Math.max(lrem[k] || 0, t); });
+        });
+        const lanc = mesclarLancamentos(fin.lancamentos, rf.lancamentos, lrem);
+        const usados = {};
+        lanc.doBackup.forEach(function (x) { if (x.anexoId) usados[x.anexoId] = 1; });
+        const ctx = await mesclarContextos(d.contextos, usados), ctxN = ctx.n;
+        lanc.doBackup.forEach(function (x) {
+            x.anexoId = (x.anexoId && ctx.mapa[x.anexoId]) || null;
+            if (!x.anexoId) { x.anexoTipo = null; x.anexoFormato = null; }
+        });
+        fin.lancamentos = lanc.lista;
+        fin.lancRemovidos = lrem;
+
         await salvarNoIndexedDB(catalogoAtual);
         await salvarFin();
+        /* Só depois de salvar: apaga anexos que nenhum lançamento usa mais */
+        for (let i = 0; i < lanc.sobras.length; i++) {
+            const id = lanc.sobras[i];
+            if (fin.lancamentos.some(function (l) { return l.anexoId === id; })) continue;
+            try { await ctxApagar(id); } catch (e) { console.warn("Anexo antigo não apagado:", e); }
+        }
 
         mostrarAlerta(
             "Sincronizado: +" + st.add + " prod., " + st.upd + " atualiz., " + st.del + " remov., +" + st.mov + " lanç." +
+            (lanc.add || lanc.upd ? ", +" + lanc.add + " conta(s), " + lanc.upd + " atualiz. no caixa" : "") +
             (ctxN ? ", +" + ctxN + " contexto(s)." : "."),
             "sucesso"
         );
@@ -1009,7 +1085,7 @@
     ].join("\n");
 
     const CHAT_JS_V2_NOVO = [
-        "/* chat.js — Assistente de IA do catálogo e serviços (ERP_ABP v4) */",
+        "/* chat.js — Assistente de IA do catálogo e serviços (aristidesbp_caixa v4) */",
         "(function () {",
         "  \"use strict\";",
         "  var CFG = window.ERP_IA_CONFIG || {};",
@@ -1888,7 +1964,7 @@
                         '<h3 class="font-bold text-gray-800 mb-2">🔒 Alterar senha do painel</h3>' +
                         '<div class="grid sm:grid-cols-3 gap-3">' +
                             '<input id="sen-atual" type="password" placeholder="Senha atual" class="border rounded p-2 text-sm">' +
-                            '<input id="sen-nova" type="password" placeholder="Nova senha (mín. 6)" class="border rounded p-2 text-sm">' +
+                            '<input id="sen-nova" type="password" placeholder="Nova senha (mín. 8)" class="border rounded p-2 text-sm">' +
                             '<button id="btn-sen-alt" type="button" class="bg-adminDark text-white font-bold rounded p-2 text-sm">Alterar senha</button>' +
                         '</div>' +
                     '</div>' +

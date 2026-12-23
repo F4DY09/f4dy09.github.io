@@ -1,7 +1,7 @@
 {
-  "name": "ERP_ABP + Agente de IA",
-  "short_name": "ERP_ABP",
-  "description": "Painel offline do ERP_ABP com Agente de IA",
+  "name": "aristidesbp_caixa + Agente de IA",
+  "short_name": "aristidesbp_caixa",
+  "description": "Painel offline do aristidesbp_caixa com Agente de IA",
   "start_url": "./index.html",
   "scope": "./",
   "id": "./index.html",

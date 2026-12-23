@@ -1,5 +1,5 @@
 /* =====================================================================
-   ERP_ABP + Agente de IA — mod_12_controlecaixa.js
+   aristidesbp_caixa + Agente de IA — mod_12_controlecaixa.js
    Módulo: Controle de Caixa (entradas/saídas diretas + previsão)
    Registro no roteador: window.ERP_MODULOS.caixa
    Padrão: Plug & Play (IIFE) + Zero Trust
@@ -390,6 +390,8 @@
         if (!confirm("Excluir este lançamento" + (l.parcela && l.parcela.total > 1 ? " (só esta parcela)" : "") + "?")) return;
         if (l.anexoId) { try { await ctxApagar(l.anexoId); } catch (e) { console.warn(e); } }
         fin.lancamentos = fin.lancamentos.filter(function (x) { return x.id !== id; });
+        fin.lancRemovidos = fin.lancRemovidos || {};
+        fin.lancRemovidos[(l.dev || "") + ":" + l.id] = Date.now(); /* para a mesclagem de backup não trazer de volta */
         await salvarFin();
         caixaRender();
         mostrarAlerta("Lançamento excluído.", "sucesso");

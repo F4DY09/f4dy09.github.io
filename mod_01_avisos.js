@@ -83,7 +83,7 @@
                     /* Título do cartão de contato */
                     '<p class="text-sm text-gray-700 mt-1"><b>Aristidesbp</b>: para suporte, melhorias e implementação na sua loja.</p>' +
                     /* Descrição do contato */
-                    '<a href="https://wa.me/5591992420981?text=Ol%C3%A1%20Aristidesbp!%20Vim%20pelo%20ERP_ABP." target="_blank" rel="noopener noreferrer" class="inline-block mt-2 text-sm font-bold text-green-700 underline">📱 (91) 99242-0981 • WhatsApp</a>' +
+                    '<a href="https://wa.me/5591992420981?text=Ol%C3%A1%20Aristidesbp!%20Vim%20pelo%20aristidesbp_caixa." target="_blank" rel="noopener noreferrer" class="inline-block mt-2 text-sm font-bold text-green-700 underline">📱 (91) 99242-0981 • WhatsApp</a>' +
                     /* Link seguro para o WhatsApp */
                 '</div>' +
                 /* Fecha o cartão de contato */

@@ -1,5 +1,5 @@
 /* =====================================================================
-   ERP_ABP + Agente de IA — mod_03_agente.js
+   aristidesbp_caixa + Agente de IA — mod_03_agente.js
    Módulo: Hub Multi-IA, Chat Flutuante, Fontes e Skills unificadas (banco)
    + Ranking de modelos por capacidade (contexto longo, código, imagem, vídeo, áudio) usado na troca automática
    Registro no roteador: window.ERP_MODULOS.agente
@@ -1237,7 +1237,7 @@ function iaExtrairBlocos(texto) {
     async function iaMontarSystemPrompt(perguntaAtual, anexosAtuais) {
         const partes = [
 
-            "Você é o assistente de IA do ERP_ABP. Responda em português claro, direto e útil. Você recebe diretamente anexos de texto, imagens e PDFs enviados no chat, além das Fontes salvas no banco quando habilitadas. Para desenhos ou logos simples, você pode responder com um bloco ```svg."
+            "Você é o assistente de IA do aristidesbp_caixa. Responda em português claro, direto e útil. Você recebe diretamente anexos de texto, imagens e PDFs enviados no chat, além das Fontes salvas no banco quando habilitadas. Para desenhos ou logos simples, você pode responder com um bloco ```svg."
         ];
         const fontes = iaOpts.fontes ? await iaCarregarFontes() : [];
         if (fontes.length) {

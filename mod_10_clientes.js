@@ -1,5 +1,5 @@
 /* =====================================================================
-   ERP_ABP + Agente de IA — mod_clientes.js
+   aristidesbp_caixa + Agente de IA — mod_clientes.js
    Módulo: Cadastro de Clientes, Histórico de Pedidos/PDV e WhatsApp
    Registro no roteador: window.ERP_MODULOS.clientes
    Padrão: Plug & Play (IIFE) + Zero Trust

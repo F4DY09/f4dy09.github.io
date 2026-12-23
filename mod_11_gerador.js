@@ -1,5 +1,5 @@
 /* =====================================================================
-   ERP_ABP + Agente de IA — mod_gerador.js
+   aristidesbp_caixa + Agente de IA — mod_gerador.js
    Módulo: Gerador e Personalizador do Catálogo (HTML Público Zero Trust)
    Registro no roteador: window.ERP_MODULOS.gerador
    Padrão: Plug & Play (IIFE) + Zero Trust
