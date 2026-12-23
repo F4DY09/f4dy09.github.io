@@ -164,8 +164,8 @@
 
     function vencHtml(p) {
         if (!p.venc) return "";
-        const hoje = new Date().toISOString().slice(0, 10);
-        const em7 = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+        const hoje = hojeISO();
+        const em7 = dataLocal(new Date(Date.now() + 7 * 864e5));
         const cls = p.venc < hoje ? "text-red-600 font-bold" : p.venc <= em7 ? "text-amber-600 font-bold" : "";
         return ' • <span class="' + cls + '">Vence: ' + esc(p.venc.split("-").reverse().join("/")) + (p.venc < hoje ? " (vencido)" : "") + '</span>';
     }

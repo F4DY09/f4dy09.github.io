@@ -32,10 +32,6 @@
         return (c(t, 1).toString(36) + c(t, 7).toString(36)).toUpperCase().slice(0, 14);
     }
 
-    function turnoAberto() {
-        return (fin.turnos || []).find(function (t) { return !t.fim; });
-    }
-
     function brNum(x) {
         return parseFloat(String(x || "0").replace(/\./g, "").replace(",", ".")) || 0;
     }
@@ -208,26 +204,80 @@
         const box = gid("pdv-resultados");
         if (!box) return;
         box.innerHTML = pdvAchar(gid("pdv-busca").value).map(function (p) {
-            return '<button type="button" data-pdv-add="' + Number(p.id) + '" class="w-full text-left p-3 flex justify-between hover:bg-gray-50"><span>' + esc(p.nome) + (p.tamanho ? ' (' + esc(p.tamanho) + ')' : '') + '</span><b>' + moeda(p.preco) + '</b></button>';
+            return '<button type="button" data-pdv-add="' + Number(p.id) + '" class="w-full text-left p-3 flex justify-between hover:bg-gray-50"><span>' + esc(p.nome) + (p.tamanho ? ' (' + esc(p.tamanho) + ')' : '') + '</span><b>' + (p.orcamento ? "a combinar" : moeda(p.preco)) + '</b></button>';
         }).join("");
+    }
+
+    /* Quantidade do produto já na venda, somando todas as variações dele */
+    function pdvQtdDe(id) {
+        return pdv.itens.reduce(function (a, i) { return a + (Number(i.id) === Number(id) ? i.qtd : 0); }, 0);
+    }
+
+    function pdvTemEstoque(p) {
+        if (!p || !p.controla || pdvQtdDe(p.id) + 1 <= estoqueDe(p.id)) return true;
+        mostrarAlerta("Estoque insuficiente: " + p.nome, "erro");
+        return false;
     }
 
     function pdvAdd(id) {
         const p = catalogoAtual.produtos.find(function (x) { return Number(x.id) === Number(id); });
-        const it = pdv.itens.find(function (x) { return Number(x.id) === Number(id); });
-        if (p && p.controla && (it ? it.qtd : 0) + 1 > estoqueDe(p.id)) {
-            return mostrarAlerta("Estoque insuficiente: " + p.nome, "erro");
-        }
+        if (!p || !pdvTemEstoque(p)) return;
+        if ((p.opcoes || []).length || p.orcamento) return pdvEscolher(p);
+        pdvIncluir(String(p.id), { id: p.id, nome: p.nome + (p.tamanho ? " (" + p.tamanho + ")" : ""), preco: p.preco });
+    }
+
+    /* 'k' identifica a linha da venda: o mesmo produto com opções diferentes fica em linhas separadas */
+    function pdvIncluir(k, item) {
+        const it = pdv.itens.find(function (x) { return x.k === k; });
         if (it) it.qtd++;
-        else if (p) pdv.itens.push({ id: p.id, nome: p.nome + (p.tamanho ? " (" + p.tamanho + ")" : ""), preco: p.preco, qtd: 1 });
+        else pdv.itens.push({ k: k, id: item.id, nome: item.nome, preco: item.preco, qtd: 1 });
         gid("pdv-busca").value = "";
         pdvBuscar();
         pdvRender();
     }
 
-    function pdvQtd(id, d) {
-        const it = pdv.itens.find(function (x) { return Number(x.id) === Number(id); });
+    /* Janela de opções/adicionais e do preço combinado (item "sob orçamento") */
+    function pdvEscolher(p) {
+        const velho = gid("pdv-opc");
+        if (velho) velho.remove();
+        const m = document.createElement("div");
+        m.id = "pdv-opc";
+        m.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px";
+        m.innerHTML = '<div class="bg-white rounded shadow p-4 w-full" style="max-width:420px;max-height:90vh;overflow:auto">' +
+            '<h3 class="font-bold mb-2">' + esc(p.nome) + '</h3>' +
+            (p.opcoes || []).map(function (o, g) {
+                return '<div class="mb-3"><b class="text-sm">' + esc(o.nome) + (o.obrig ? " *" : "") + (o.multi ? ' <span class="text-xs text-gray-500">(até ' + Number(o.max) + ')</span>' : "") + '</b>' +
+                    o.itens.map(function (it, i) {
+                        return '<label class="flex items-center gap-2 py-1 text-sm"><input type="' + (o.multi ? "checkbox" : "radio") + '" name="pdvg' + g + '" data-g="' + g + '" data-i="' + i + '" class="h-5 w-5">' +
+                            '<span class="flex-1">' + esc(it.nome) + '</span><span>' + (it.preco ? "+ " + moeda(it.preco) : "") + '</span></label>';
+                    }).join("") + '</div>';
+            }).join("") +
+            (p.orcamento ? '<label class="text-sm font-bold">Preço combinado (R$)<input id="pdv-opc-preco" type="number" min="0.01" step="0.01" class="w-full border rounded p-2 mt-1 text-sm"></label>' : "") +
+            '<p id="pdv-opc-erro" class="text-sm text-red-600 font-bold mt-2"></p>' +
+            '<div class="flex gap-2 mt-2"><button type="button" id="pdv-opc-nao" class="flex-1 bg-gray-300 text-gray-800 font-bold py-2 rounded text-sm">Voltar</button>' +
+            '<button type="button" id="pdv-opc-ok" class="flex-1 bg-green-600 text-white font-bold py-2 rounded text-sm">Adicionar</button></div></div>';
+        gid("aba-atual").appendChild(m);
+        gid("pdv-opc-nao").onclick = function () { m.remove(); };
+        gid("pdv-opc-ok").onclick = function () {
+            const spec = String(p.id) + Array.from(m.querySelectorAll("input[data-g]:checked")).map(function (x) { return "_" + x.getAttribute("data-g") + "-" + x.getAttribute("data-i"); }).join("");
+            const r = resolverItem(spec);
+            let k = spec;
+            if (!r.erro && p.orcamento) {
+                const v = Math.round((parseFloat(gid("pdv-opc-preco").value) || 0) * 100) / 100;
+                if (!(v > 0)) r.erro = "informe o preço combinado";
+                r.preco = v; k += "@" + v;
+            }
+            if (r.erro) { gid("pdv-opc-erro").textContent = "⚠️ " + r.erro; return; }
+            if (!pdvTemEstoque(p)) return;
+            m.remove();
+            pdvIncluir(k, r);
+        };
+    }
+
+    function pdvQtd(k, d) {
+        const it = pdv.itens.find(function (x) { return x.k === k; });
         if (!it) return;
+        if (d > 0 && !pdvTemEstoque(catalogoAtual.produtos.find(function (x) { return x.id === it.id; }))) return;
         it.qtd += d;
         if (it.qtd <= 0) pdv.itens = pdv.itens.filter(function (x) { return x !== it; });
         pdvRender();
@@ -262,7 +312,7 @@
         const t = turnoAberto();
         gid("pdv-turno").innerHTML = t ? '<span class="text-green-700 font-bold">🟢 Turno aberto</span>' : '<span class="text-red-600 font-bold">🔴 Sem turno aberto — abra em Financeiro para vender.</span>';
         gid("pdv-itens").innerHTML = pdv.itens.map(function (i) {
-            return '<div class="flex justify-between items-center py-1 border-b"><span class="text-sm">' + esc(i.nome) + '</span><span><button type="button" data-pdv-q="-1" data-id="' + Number(i.id) + '" class="px-2 font-bold">−</button>' + i.qtd + '<button type="button" data-pdv-q="1" data-id="' + Number(i.id) + '" class="px-2 font-bold">+</button> ' + moeda(i.preco * i.qtd) + '</span></div>';
+            return '<div class="flex justify-between items-center py-1 border-b"><span class="text-sm">' + esc(i.nome) + '</span><span><button type="button" data-pdv-q="-1" data-k="' + esc(i.k) + '" class="px-2 font-bold">−</button>' + i.qtd + '<button type="button" data-pdv-q="1" data-k="' + esc(i.k) + '" class="px-2 font-bold">+</button> ' + moeda(i.preco * i.qtd) + '</span></div>';
         }).join("") || '<p class="text-gray-500 text-sm">Sem itens.</p>';
 
         const total = pdvTotal(), din = gid("pdv-forma").value === "Dinheiro";
@@ -294,7 +344,7 @@
             const w = pdvPeso();
             fin.vendas.push({
                 id: Date.now(), dev: DEV_ID, turno: t.id, clienteId: cliId, data: new Date().toISOString(),
-                itens: pdv.itens.slice(), total: total, forma: forma, recebido: rec,
+                itens: pdv.itens.map(function (i) { return { id: i.id, nome: i.nome, preco: i.preco, qtd: i.qtd }; }), total: total, forma: forma, recebido: rec,
                 troco: Math.round((rec - total) * 100) / 100,
                 peso: w.real === null ? null : { esperado: w.esperado, real: w.real, ok: Math.abs(w.real - w.esperado) <= w.tol }
             });
@@ -388,7 +438,7 @@
             };
             gid("pdv-itens").onclick = function (ev) {
                 const b = ev.target.closest("[data-pdv-q]");
-                if (b) pdvQtd(b.getAttribute("data-id"), parseInt(b.getAttribute("data-pdv-q"), 10));
+                if (b) pdvQtd(b.getAttribute("data-k"), parseInt(b.getAttribute("data-pdv-q"), 10));
             };
             gid("pdv-pesoreal").oninput = pdvRender;
             gid("pdv-forma").onchange = pdvRender;

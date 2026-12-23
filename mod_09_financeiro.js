@@ -10,12 +10,8 @@
     /* 🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥 */
     /* BLOCO 1: CÁLCULOS E UTILITÁRIOS FINANCEIROS  */
     /* 🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥 */
-    function turnoAberto() {
-        return (fin.turnos || []).find(function (t) { return !t.fim; });
-    }
-
     function somaForma(vendas, forma) {
-        return (vendas || []).filter(function (v) { return v.forma === forma; }).reduce(function (a, v) { return a + (Number(v.total) || 0); }, 0);
+        return (vendas || []).filter(function (v) { return vendaValida(v) && v.forma === forma; }).reduce(function (a, v) { return a + (Number(v.total) || 0); }, 0);
     }
 
     function somaSaidas(t) {
@@ -30,7 +26,7 @@
     }
 
     function somaTotal(arr) {
-        return (arr || []).reduce(function (s, v) { return s + (Number(v.total) || 0); }, 0);
+        return (arr || []).filter(vendaValida).reduce(function (s, v) { return s + (Number(v.total) || 0); }, 0);
     }
 
     function rotuloStatus(x) {
@@ -67,17 +63,61 @@
     async function fecharTurno() {
         const t = turnoAberto();
         if (!t) return mostrarAlerta("Nenhum turno aberto.", "erro");
+        const txt = gid("fin-contado").value.trim(), contado = parseFloat(txt);
+        if (!txt || !(contado >= 0)) return mostrarAlerta("Conte o dinheiro da gaveta e digite o valor (se estiver vazia, digite 0).", "erro");
         const vs = fin.vendas.filter(function (v) { return v.turno === t.id; });
+        const esperado = Math.round((t.fundo + somaForma(vs, "Dinheiro") + somaEntregas(t) - somaSaidas(t)) * 100) / 100;
+        const dif = Math.round((contado - esperado) * 100) / 100;
+        if (!confirm("Fechar o turno?\n\nEsperado: " + moeda(esperado) + "\nContado: " + moeda(contado) + "\nDiferença: " + moeda(dif) + "\n\nDepois de fechado, o turno não pode ser alterado.")) return;
         t.fim = new Date().toISOString();
         t.vendasDinheiro = somaForma(vs, "Dinheiro");
         t.sangrias = somaSaidas(t);
         t.entregasDinheiro = somaEntregas(t);
-        t.esperado = Math.round((t.fundo + t.vendasDinheiro + t.entregasDinheiro - t.sangrias) * 100) / 100;
-        t.contado = parseFloat(gid("fin-contado").value) || 0;
-        t.diferenca = Math.round((t.contado - t.esperado) * 100) / 100;
+        t.esperado = esperado;
+        t.contado = contado;
+        t.diferenca = dif;
         await salvarFin();
         finRender();
         mostrarAlerta("Turno fechado! Diferença: " + moeda(t.diferenca), "sucesso");
+    }
+
+    /* 🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥 */
+    /* BLOCO 2B: CANCELAMENTO DE VENDA E TURNO DE OUTRO APARELHO */
+    /* 🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥 */
+    let cancelando = false;
+    async function cancelarVenda(id) {
+        const v = (fin.vendas || []).find(function (x) { return String(x.id) === String(id); });
+        if (!v || !vendaValida(v) || cancelando) return;
+        const t = turnoAberto(), dinheiro = v.forma === "Dinheiro", outroTurno = !t || t.id !== v.turno;
+        const jaFechado = !(fin.turnos || []).some(function (x) { return x.id === v.turno && !x.fim; });
+        if (dinheiro && outroTurno && jaFechado && !t) return mostrarAlerta("O turno desta venda já foi fechado. Abra um turno para devolver o dinheiro.", "erro");
+        const saiDaGaveta = dinheiro && outroTurno && jaFechado;
+        const motivo = prompt("Cancelar a venda de " + moeda(v.total) + " (" + v.forma + ")?\nO estoque volta" + (saiDaGaveta ? " e o dinheiro sai do turno aberto agora" : "") + ".\n\nDigite o motivo:", "");
+        if (motivo === null) return;
+        cancelando = true;
+        try {
+            v.status = "cancelada";
+            v.canceladaEm = new Date().toISOString();
+            v.motivoCancel = motivo.trim().slice(0, 200) || "Sem motivo informado";
+            baixarEstoque(v.itens || [], 1, "Cancelamento da venda " + v.id);
+            if (saiDaGaveta) fin.saidas.push({ id: Date.now(), dev: DEV_ID, turno: t.id, data: v.canceladaEm, valor: v.total, motivo: "Devolução da venda " + v.id, estorno: true });
+            await salvarFin();
+            finRender();
+            mostrarAlerta("Venda cancelada e estoque devolvido.", "sucesso");
+        } catch (e) {
+            console.error(e);
+            mostrarAlerta("Erro ao cancelar a venda: " + e.message, "erro");
+        } finally { cancelando = false; }
+    }
+
+    /* Turno que ficou aberto em outro aparelho (ou neste, antes de limpar o navegador) */
+    async function assumirTurno(id) {
+        const t = (fin.turnos || []).find(function (x) { return String(x.id) === String(id) && !x.fim; });
+        if (!t || turnoAberto()) return;
+        if (!confirm("Assumir este turno neste aparelho?\n\nFaça isso só se o outro aparelho não for mais fechar este caixa.")) return;
+        t.assumidoPor = DEV_ID;
+        await salvarFin();
+        finRender();
     }
 
     /* 🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥 */
@@ -124,8 +164,8 @@
                 return { txt: t, html: lin(t, btn("p", x.id)) };
             }),
             entradas: mk(P.vs, function (v) {
-                const t = L(v.data) + " • " + v.forma + " • " + (v.itens || []).map(function (i) { return i.qtd + "x " + i.nome; }).join(", ") + " • " + moeda(v.total);
-                return { txt: t, html: lin(t, btn("v", v.id)) };
+                const t = L(v.data) + " • " + v.forma + " • " + (v.itens || []).map(function (i) { return i.qtd + "x " + i.nome; }).join(", ") + " • " + moeda(v.total) + (vendaValida(v) ? "" : " • ✖ CANCELADA: " + (v.motivoCancel || ""));
+                return { txt: t, html: lin(t, btn("v", v.id) + (vendaValida(v) ? '<button type="button" data-venda-cancelar="' + esc(v.id) + '" class="text-xs text-red-600 font-bold px-2 py-1">Cancelar venda</button>' : "")) };
             }),
             saidas: mk(P.ss, function (x) {
                 const t = L(x.data) + " • " + x.motivo + " • " + moeda(x.valor);
@@ -166,7 +206,7 @@
             itens.map(function (i) { return "<tr><td>" + (Number(i.qtd) || 0) + "x " + esc(i.nome) + "</td><td>" + moeda(i.preco * i.qtd) + "</td></tr>"; }).join("") +
             "</table>" + (d.obs ? "<hr>📝 " + esc(d.obs) : "") +
             "<hr><b>TOTAL " + moeda(d.total) + "</b><br>" +
-            (tipo === "v" ? esc(d.forma) + (d.forma === "Dinheiro" ? " • recebido " + moeda(d.recebido) + " • troco " + moeda(d.troco) : "") : "Pagamento na entrega/conferir" + (d.trocoPara ? "<br>Troco para " + moeda(d.trocoPara) : "")) +
+            (d.status === "cancelada" || d.status === "cancelado" ? "<b>*** CANCELADO ***</b>" : tipo === "p" && (d.status || "concluido") === "concluido" ? "Pago" + (d.forma ? " em " + esc(d.forma) : "") : tipo === "v" ? esc(d.forma) + (d.forma === "Dinheiro" ? " • recebido " + moeda(d.recebido) + " • troco " + moeda(d.troco) : "") : "Pagamento na entrega/conferir" + (d.trocoPara ? "<br>Troco para " + moeda(d.trocoPara) : "")) +
             "<hr>Obrigado pela preferência!</body></html>";
         imprimirHTML(html);
     }
@@ -183,7 +223,7 @@
         const html = "<html><head><meta charset='utf-8'><title>Movimentações</title><style>body{font-family:Arial,sans-serif;font-size:12px;padding:16px}table{width:100%;border-collapse:collapse;margin-bottom:12px}th,td{border:1px solid #999;padding:4px;text-align:left}h2,h3{margin:8px 0}</style></head><body>" +
             "<h2>" + esc(catalogoAtual.config.nomeLoja) + " — Movimentações</h2><p>Período: " + esc(P.rotulo) + " • Emitido em " + L(new Date()) + "</p>" +
             "<p><b>Vendas PDV:</b> " + moeda(somaTotal(P.vs)) + " (Dinheiro " + moeda(somaForma(P.vs, "Dinheiro")) + " • Pix " + moeda(somaForma(P.vs, "Pix")) + " • Cartão " + moeda(somaForma(P.vs, "Cartão")) + ")<br><b>Pedidos concluídos:</b> " + moeda(somaTotal(conc)) + "</p>" +
-            tab("Vendas (PDV)", ["Data", "Forma", "Itens", "Total"], P.vs.map(function (v) { return [L(v.data), esc(v.forma), esc((v.itens || []).map(function (i) { return i.qtd + "x " + i.nome; }).join(", ")), moeda(v.total)]; })) +
+            tab("Vendas (PDV)", ["Data", "Forma", "Itens", "Total"], P.vs.map(function (v) { return [L(v.data), esc(v.forma) + (vendaValida(v) ? "" : " (CANCELADA)"), esc((v.itens || []).map(function (i) { return i.qtd + "x " + i.nome; }).join(", ")), moeda(v.total)]; })) +
             tab("Pedidos validados", ["Pedido", "Data", "Total"], P.ps.map(function (x) { return ["#" + esc(x.id), L(x.data), moeda(x.total)]; })) +
             tab("Turnos fechados", ["Fechamento", "Esperado", "Contado", "Diferença"], P.ts.map(function (x) { return [L(x.fim), moeda(x.esperado), moeda(x.contado), moeda(x.diferenca)]; })) +
             tab("Saídas", ["Data", "Motivo", "Valor"], P.ss.map(function (x) { return [L(x.data), esc(x.motivo), moeda(x.valor)]; })) +
@@ -194,7 +234,7 @@
     function exportarXMLFiltrado() {
         const Lh = finLinhas(), tipo = gid("fin-tipo").value, c = catalogoAtual.config, docs = [];
         if (!tipo || tipo === "entradas") {
-            Lh.entradas.forEach(function (r) { docs.push({ data: r.ref.data, forma: r.ref.forma, total: r.ref.total, itens: r.ref.itens || [], cliente: "" }); });
+            Lh.entradas.filter(function (r) { return vendaValida(r.ref); }).forEach(function (r) { docs.push({ data: r.ref.data, forma: r.ref.forma, total: r.ref.total, itens: r.ref.itens || [], cliente: "" }); });
         }
         if (!tipo || tipo === "pedidos") {
             Lh.pedidos.forEach(function (r) {
@@ -211,7 +251,7 @@
         let x = '<?xml version="1.0" encoding="UTF-8"?>\n<!-- aristidesbp_caixa: XML apenas para conferência (sem assinatura, tpAmb 2). Não substitui NF-e oficial. -->\n<enviNFe xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00"><idLote>1</idLote>';
 
         docs.forEach(function (d, k) {
-            x += '<NFe><infNFe versao="4.00"><ide><natOp>VENDA</natOp><mod>55</mod><serie>1</serie><nNF>' + (k + 1) + '</nNF><dhEmi>' + new Date(d.data).toISOString().slice(0, 19) + '-03:00</dhEmi><tpNF>1</tpNF><tpAmb>2</tpAmb><finNFe>1</finNFe></ide>' +
+            x += '<NFe><infNFe versao="4.00"><ide><natOp>VENDA</natOp><mod>55</mod><serie>1</serie><nNF>' + (k + 1) + '</nNF><dhEmi>' + dataHoraFuso(new Date(d.data)) + '</dhEmi><tpNF>1</tpNF><tpAmb>2</tpAmb><finNFe>1</finNFe></ide>' +
                 '<emit><CNPJ>' + dig(c.cnpj) + '</CNPJ><xNome>' + xe(c.nomeLoja) + '</xNome><enderEmit><xLgr>' + xe(c.endereco) + '</xLgr><CEP>' + dig(c.cep) + '</CEP><UF>' + xe(c.uf) + '</UF></enderEmit><IE>' + dig(c.ie) + '</IE><CRT>' + xe(c.crt || "1") + '</CRT></emit>' +
                 '<dest><xNome>' + xe(d.cliente || "CONSUMIDOR") + '</xNome></dest>';
             d.itens.forEach(function (i, n) {
@@ -242,6 +282,8 @@
         const box = gid("fin-conteudo");
         if (!box) return;
         const t = turnoAberto();
+        const antes = {}; /* a tela é refeita a cada busca: guarda o que já foi digitado */
+        ["fin-fundo", "fin-contado"].forEach(function (id) { if (gid(id)) antes[id] = gid(id).value; });
         let h = "";
         if (!t) {
             h += '<div class="bg-white rounded shadow p-4 mb-3 border-l-4 border-green-600"><b>Nenhum turno aberto</b>' +
@@ -257,12 +299,17 @@
                 '<button id="btn-fin-fechar" type="button" class="bg-adminRed text-white font-bold px-4 py-2 rounded mt-2 text-sm">Conferir e fechar turno</button></div>';
         }
 
+        (fin.turnos || []).filter(function (x) { return !x.fim && x !== t; }).forEach(function (x) {
+            h += '<div class="bg-white rounded shadow p-3 mb-3 text-sm text-gray-600">Turno aberto em outro aparelho (' + esc(x.dev || "?") + ') desde ' + esc(new Date(x.inicio).toLocaleString("pt-BR")) +
+                (t ? "" : ' <button type="button" data-turno-assumir="' + esc(x.id) + '" class="text-blue-600 font-bold underline">Assumir aqui</button>') + '</div>';
+        });
+
         const Lh = finLinhas(), tipo = gid("fin-tipo").value, P = Lh.P;
         const conc = P.ps.filter(function (x) { return (x.status || "concluido") === "concluido"; });
         const totSaidas = P.ss.reduce(function (a, x) { return a + (Number(x.valor) || 0); }, 0);
 
         h += '<div class="bg-white rounded shadow p-4 mb-3"><b>Resumo (' + esc(P.rotulo) + ')</b>' +
-            '<p class="text-sm mt-1">' + P.vs.length + ' venda(s) PDV: <b>' + moeda(somaTotal(P.vs)) + '</b> • Dinheiro ' + moeda(somaForma(P.vs, "Dinheiro")) + ' • Pix ' + moeda(somaForma(P.vs, "Pix")) + ' • Cartão ' + moeda(somaForma(P.vs, "Cartão")) + '</p>' +
+            '<p class="text-sm mt-1">' + P.vs.filter(vendaValida).length + ' venda(s) PDV: <b>' + moeda(somaTotal(P.vs)) + '</b> • Dinheiro ' + moeda(somaForma(P.vs, "Dinheiro")) + ' • Pix ' + moeda(somaForma(P.vs, "Pix")) + ' • Cartão ' + moeda(somaForma(P.vs, "Cartão")) + '</p>' +
             '<p class="text-sm">' + conc.length + ' pedido(s) concluído(s): <b>' + moeda(somaTotal(conc)) + '</b> (' + (P.ps.length - conc.length) + ' em aberto/cancelado) • ' + P.ss.length + ' saída(s): <b>' + moeda(totSaidas) + '</b></p></div>';
 
         [["turnos", "Turnos fechados"], ["pedidos", "Pedidos validados"], ["entradas", "Entradas (PDV)"], ["saidas", "Saídas (sangrias)"]].forEach(function (sec) {
@@ -275,6 +322,7 @@
         });
 
         box.innerHTML = h;
+        Object.keys(antes).forEach(function (id) { if (gid(id)) gid(id).value = antes[id]; });
         if (gid("btn-fin-abrir")) gid("btn-fin-abrir").onclick = abrirTurno;
         if (gid("btn-fin-fechar")) gid("btn-fin-fechar").onclick = fecharTurno;
     }
@@ -302,6 +350,10 @@
             gid("btn-fin-xml").onclick = exportarXMLFiltrado;
             gid("btn-fin-imp").onclick = imprimirPeriodo;
             gid("fin-conteudo").onclick = function (ev) {
+                const c = ev.target.closest("[data-venda-cancelar]");
+                if (c) return cancelarVenda(c.getAttribute("data-venda-cancelar"));
+                const a = ev.target.closest("[data-turno-assumir]");
+                if (a) return assumirTurno(a.getAttribute("data-turno-assumir"));
                 const b = ev.target.closest("[data-cupom-id]");
                 if (b) imprimirCupom(b.getAttribute("data-cupom-tipo"), b.getAttribute("data-cupom-id"));
             };

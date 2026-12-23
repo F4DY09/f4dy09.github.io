@@ -708,7 +708,17 @@ html,body{max-width:100%;overflow-x:hidden}
             await regGravar(2, fin);
         }
         function estoqueDe(id) { if (!_em) { _em = {}; fin.movs.forEach(function (m) { _em[m.prod] = (_em[m.prod] || 0) + (Number(m.qtd) || 0); }); } return _em[id] || 0; }
-        function turnoAberto() { return (fin.turnos || []).find(function (t) { return !t.fim; }); }
+        /* Turno aberto NESTE aparelho (ou assumido por ele). O de outro caixa, vindo de um backup, não serve. */
+        function turnoAberto() { return (fin.turnos || []).find(function (t) { return !t.fim && (!t.dev || t.dev === DEV_ID || t.assumidoPor === DEV_ID); }); }
+        /* Venda cancelada continua no histórico, mas não entra em nenhuma soma */
+        function vendaValida(v) { return v.status !== "cancelada"; }
+        /* Datas no horário do aparelho: toISOString() usa o de Londres e, à noite no Brasil, já devolve o dia seguinte */
+        function dataLocal(d) { const p = function (n) { return String(n).padStart(2, "0"); }; return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); }
+        function hojeISO() { return dataLocal(new Date()); }
+        function dataHoraFuso(d) {
+            const p = function (n) { return String(n).padStart(2, "0"); }, z = -d.getTimezoneOffset(), a = Math.abs(z);
+            return dataLocal(d) + "T" + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()) + (z < 0 ? "-" : "+") + p(Math.floor(a / 60)) + ":" + p(a % 60);
+        }
         function movEstoque(prod, qtd, motivo) { fin.movs.push({ id: Date.now() * 1000 + Math.floor(Math.random() * 1000), dev: DEV_ID, prod: prod, qtd: qtd, motivo: motivo, data: new Date().toISOString() }); _em = null; }
         function baixarEstoque(itens, sinal, motivo) { itens.forEach(function (i) { const p = catalogoAtual.produtos.find(function (x) { return x.id === i.id; }); if (p && p.controla) movEstoque(p.id, sinal * i.qtd, motivo); }); }
 

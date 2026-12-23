@@ -38,7 +38,6 @@
     let anexoCache = {};        /* id do anexo já salvo -> dataURL, só em memória */
     let caixaAnexoPendente = null; /* { dataUrl, formato, nome, tamanho } — ainda não salvo */
 
-    function hojeISO() { return new Date().toISOString().slice(0, 10); }
 
     /* Soma 'n' meses a uma data "YYYY-MM-DD" preservando o dia (cai pro
        último dia do mês quando o mês destino é mais curto). Função pura
@@ -48,7 +47,7 @@
         const diaOrig = d.getDate();
         d.setMonth(d.getMonth() + n);
         if (d.getDate() !== diaOrig) d.setDate(0); /* estourou o mês: volta pro último dia válido */
-        return d.toISOString().slice(0, 10);
+        return dataLocal(d);
     }
 
     /* Gera as N parcelas de um lançamento. Função pura — testável sem DOM.
@@ -383,22 +382,41 @@
     async function caixaDarBaixa(id) {
         garantirArray();
         const l = fin.lancamentos.find(function (x) { return x.id === id; });
+        if (!l || l.status === "pago") return;
+        if (!confirm("Marcar \"" + l.descricao + "\" (" + moeda(l.valor) + ") como " + (l.tipo === "entrada" ? "recebido" : "pago") + " hoje?\n\nO comprovante é opcional: use o botão 📎 da conta.")) return;
+        try {
+            l.dataPagamento = hojeISO();
+            l.status = "pago";
+            l.atualizadoEm = Date.now();
+            await salvarFin();
+            caixaRender();
+            mostrarAlerta("Lançamento marcado como pago.", "sucesso");
+        } catch (e) {
+            console.error(e);
+            mostrarAlerta("Erro ao dar baixa: " + e.message, "erro");
+        }
+    }
+
+    /* Anexa ou troca o boleto/comprovante a qualquer momento */
+    function caixaAnexar(id) {
+        garantirArray();
+        const l = fin.lancamentos.find(function (x) { return x.id === id; });
         if (!l) return;
         const input = document.createElement("input");
         input.type = "file"; input.accept = "image/*,application/pdf,.pdf";
         input.onchange = async function () {
             const file = input.files && input.files[0];
+            if (!file) return;
+            if (l.anexoId && !confirm("Trocar o anexo atual por este arquivo?")) return;
             try {
-                if (file) await trocarAnexo(l, file, "comprovante");
-                l.dataPagamento = hojeISO();
-                l.status = "pago";
+                await trocarAnexo(l, file, l.status === "pago" ? "comprovante" : "boleto");
                 l.atualizadoEm = Date.now();
                 await salvarFin();
                 caixaRender();
-                mostrarAlerta("Lançamento marcado como pago.", "sucesso");
+                mostrarAlerta("Anexo salvo.", "sucesso");
             } catch (e) {
                 console.error(e);
-                mostrarAlerta("Erro ao dar baixa: " + e.message, "erro");
+                mostrarAlerta("Erro ao anexar: " + e.message, "erro");
             }
         };
         input.click();
@@ -493,6 +511,7 @@
                 '<div class="font-bold ' + cor + '">' + sinal + ' ' + moeda(l.valor) + '</div>' +
                 (l.anexoId ? '<button type="button" class="text-xs underline" data-ver-anexo="' + l.anexoId + '">' + iconeAnexo + ' ver anexo</button>' : '') +
                 (l.status !== "pago" ? '<button type="button" class="bg-green-600 text-white text-xs font-bold px-2 py-1 rounded" data-pagar="' + l.id + '">Dar baixa</button>' : '') +
+                '<button type="button" class="text-xs underline" data-anexar="' + l.id + '">📎 ' + (l.anexoId ? 'trocar anexo' : l.status === "pago" ? 'comprovante' : 'anexar') + '</button>' +
                 '<button type="button" class="text-xs text-red-600 underline" data-excluir="' + l.id + '">excluir</button>' +
             '</div>'
         );
@@ -630,7 +649,7 @@
                                 '<button id="btn-caixa-copiar" type="button" class="shrink-0 w-11 h-11 flex items-center justify-center bg-gray-300 rounded text-lg leading-none" title="Copiar">📋</button>' +
                             '</div>' +
                         '</label>' +
-                        '<label class="text-xs text-gray-600">Anexo — imagem ou PDF (boleto; depois você troca pelo comprovante ao pagar)' +
+                        '<label class="text-xs text-gray-600">Anexo — imagem ou PDF (boleto; depois de pagar, você pode trocar pelo comprovante)' +
                             '<input id="caixa-anexo" type="file" accept="image/*,application/pdf,.pdf" class="w-full border rounded p-2 text-sm mt-1">' +
                         '</label>' +
                         '<p id="caixa-anexo-status" class="text-xs text-gray-500"></p>' +
@@ -683,8 +702,10 @@
             gid("caixa-lista").onclick = function (ev) {
                 const pagar = ev.target.closest("[data-pagar]");
                 const excluir = ev.target.closest("[data-excluir]");
+                const anexar = ev.target.closest("[data-anexar]");
                 const anexo = ev.target.closest("[data-ver-anexo]");
                 if (pagar) caixaDarBaixa(Number(pagar.getAttribute("data-pagar")));
+                else if (anexar) caixaAnexar(Number(anexar.getAttribute("data-anexar")));
                 else if (excluir) caixaExcluir(Number(excluir.getAttribute("data-excluir")));
                 else if (anexo) caixaVerAnexo(Number(anexo.getAttribute("data-ver-anexo")));
             };

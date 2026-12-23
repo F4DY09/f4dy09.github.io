@@ -327,7 +327,8 @@
     async function iaCarregarFontes() {
         if (!db) { iaFontesCache = []; return []; }
         const lista = await lerTabela("contexto");
-        iaFontesCache = (Array.isArray(lista) ? lista : []).sort(function (a, b) {
+        /* os anexos do Controle de Caixa moram na mesma tabela, mas não são Fontes */
+        iaFontesCache = (Array.isArray(lista) ? lista : []).filter(function (x) { return x && x.tipoRegistro !== "anexoCaixa"; }).sort(function (a, b) {
             return (b.atualizadoEm || b.id || 0) - (a.atualizadoEm || a.id || 0);
         });
         return iaFontesCache;
@@ -1206,7 +1207,7 @@
             const prc = typeof moeda === "function" ? moeda(p.preco) : ("R$ " + Number(p.preco || 0).toFixed(2));
             L.push([p.id, p.categoria, p.nome, prc, p.controla ? "est:" + est : "-"].join(" | "));
         });
-        L.push("CLIENTES: " + clientes.length + " | VENDAS PDV: " + (finObj.vendas || []).length + " | PEDIDOS: " + (finObj.pedidos || []).length);
+        L.push("CLIENTES: " + clientes.length + " | VENDAS PDV: " + (finObj.vendas || []).filter(vendaValida).length + " | PEDIDOS: " + (finObj.pedidos || []).length);
         if (typeof window.painelResumoVencimentos === "function") {
             try { const r = window.painelResumoVencimentos(); if (r) L.push("VENCIMENTOS: " + r); } catch (e) { /* ignora */ }
         }

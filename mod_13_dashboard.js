@@ -17,13 +17,12 @@
     /* BLOCO 1: CÁLCULO PURO (testável sem tela)     */
     /* 🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥 */
 
-    function hojeISO() { return new Date().toISOString().slice(0, 10); }
 
     /* Soma 'n' dias a uma data "YYYY-MM-DD". Função pura. */
     function somarDias(dataISO, n) {
         const d = new Date(dataISO + "T00:00:00");
         d.setDate(d.getDate() + n);
-        return d.toISOString().slice(0, 10);
+        return dataLocal(d);
     }
 
     function estadoData(dataISO, hoje) {
@@ -163,6 +162,12 @@
             const entradasMes = pagosNoMes.filter(function (l) { return l.tipo === "entrada"; }).reduce(function (s, l) { return s + l.valor; }, 0);
             const saidasMes = pagosNoMes.filter(function (l) { return l.tipo === "saida"; }).reduce(function (s, l) { return s + l.valor; }, 0);
 
+            const noMes = function (iso) { const d = new Date(iso); return !isNaN(d) && dataLocal(d).slice(0, 7) === mesAtual; };
+            const soma = function (lista, campo) { return lista.reduce(function (s, x) { return s + (Number(x[campo]) || 0); }, 0); };
+            const vendasMes = soma((fin.vendas || []).filter(function (v) { return vendaValida(v) && noMes(v.data); }), "total") +
+                soma((fin.pedidos || []).filter(function (x) { return (x.status || "concluido") === "concluido" && noMes(x.pagoEm || x.data); }), "total");
+            const caixaMes = soma((fin.saidas || []).filter(function (x) { return !x.estorno && noMes(x.data); }), "valor");
+
             const turno = typeof turnoAberto === "function" ? turnoAberto() : null;
 
             root.innerHTML =
@@ -173,7 +178,7 @@
                     cardHtml(vencidosL ? "border-red-600" : "border-gray-300", dados.lancamentos.length, "Contas vencendo (7 dias)" + (vencidosL ? " — " + vencidosL + " vencida(s)" : ""), "caixa") +
                     cardHtml(vencidosP ? "border-red-600" : "border-gray-300", dados.produtos.length, "Produtos vencendo (7 dias)" + (vencidosP ? " — " + vencidosP + " vencido(s)" : ""), "catalogo") +
                     cardHtml(estoqueBaixo.length ? "border-red-600" : "border-gray-300", estoqueBaixo.length, "Estoque baixo" + (zerados ? " — " + zerados + " zerado(s)" : ""), "catalogo") +
-                    cardHtml("border-green-600", moeda(entradasMes - saidasMes), "Saldo do mês (pago)", "caixa") +
+                    cardHtml("border-green-600", moeda(vendasMes + entradasMes - saidasMes - caixaMes), "Saldo do mês: vendas e contas pagas, menos saídas", "fin") +
                     cardHtml(turno ? "border-amber-500" : "border-gray-300", turno ? "Aberto" : "Fechado", "Turno de caixa", "pdv") +
                 '</div>' +
 

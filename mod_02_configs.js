@@ -176,9 +176,11 @@
     const LIMPAR_FIN = {
         vendas: function (x) {
             const p = x.peso && typeof x.peso === "object" ? x.peso : null;
-            return { id: L_ID(x.id), dev: L_TXT(x.dev, 40), turno: L_ID(x.turno), clienteId: L_ID(x.clienteId), data: L_ISO(x.data),
+            const o = { id: L_ID(x.id), dev: L_TXT(x.dev, 40), turno: L_ID(x.turno), clienteId: L_ID(x.clienteId), data: L_ISO(x.data),
                 itens: limparItens(x.itens), total: L_NUM(x.total), forma: L_FORMA(x.forma), recebido: L_NUM(x.recebido), troco: L_NUM(x.troco),
                 peso: p ? { esperado: L_NUM(p.esperado), real: L_NUM(p.real), ok: !!p.ok } : null };
+            if (x.status === "cancelada") { o.status = "cancelada"; o.canceladaEm = L_ISO(x.canceladaEm); o.motivoCancel = L_TXT(x.motivoCancel, 200); }
+            return o;
         },
         pedidos: function (x) {
             const o = { id: L_TXT(x.id, 40), hash: L_TXT(x.hash, 40), total: L_NUM(x.total), data: L_ISO(x.data), dev: L_TXT(x.dev, 40),
@@ -193,13 +195,18 @@
         },
         turnos: function (x) {
             const o = { id: L_ID(x.id), dev: L_TXT(x.dev, 40), inicio: L_ISO(x.inicio), fundo: L_NUM(x.fundo) };
+            if (x.assumidoPor) o.assumidoPor = L_TXT(x.assumidoPor, 40);
             if (x.fim) {
                 o.fim = L_ISO(x.fim) || o.inicio;
                 ["vendasDinheiro", "entregasDinheiro", "sangrias", "esperado", "contado", "diferenca"].forEach(function (k) { o[k] = L_NUM(x[k]); });
             }
             return o;
         },
-        saidas: function (x) { return { id: L_ID(x.id), dev: L_TXT(x.dev, 40), turno: L_ID(x.turno), data: L_ISO(x.data), valor: L_NUM(x.valor), motivo: L_TXT(x.motivo) }; },
+        saidas: function (x) {
+            const o = { id: L_ID(x.id), dev: L_TXT(x.dev, 40), turno: L_ID(x.turno), data: L_ISO(x.data), valor: L_NUM(x.valor), motivo: L_TXT(x.motivo) };
+            if (x.estorno) o.estorno = true;
+            return o;
+        },
         movs: function (x) { return { id: L_ID(x.id), dev: L_TXT(x.dev, 40), prod: L_ID(x.prod), qtd: L_NUM(x.qtd), motivo: L_TXT(x.motivo), data: L_ISO(x.data) }; }
     };
 
@@ -378,6 +385,8 @@
                 const k = key(x);
                 if (!(k in idx)) {
                     fin[lista].push(x); idx[k] = fin[lista].length - 1; st.mov++;
+                } else if (lista === "vendas" && x.status === "cancelada" && fin[lista][idx[k]].status !== "cancelada") {
+                    fin[lista][idx[k]] = x;
                 } else if (lista === "turnos" && x.fim && !fin[lista][idx[k]].fim) {
                     fin[lista][idx[k]] = x;
                 } else if (lista === "pedidos" && (R[x.status || "concluido"] || 3) > (R[fin[lista][idx[k]].status || "concluido"] || 3)) {
@@ -435,7 +444,7 @@
     /* ---- Backup de Exemplo UNIFICADO (Produtos, Serviços, Estoque, Cliente e Contexto) ---- */
     function baixarExemploUnificado() {
         const t0 = Date.now(), B = 9000000000000;
-        const dia = function (n) { return new Date(t0 + n * 864e5).toISOString().slice(0, 10); };
+        const dia = function (n) { return dataLocal(new Date(t0 + n * 864e5)); };
 
         const produtos = [
             { id: B + 1, nome: "Água Mineral 500 ml (Exemplo)", categoria: "Exemplo: Simples", preco: 3.5, codigo: "7890000000011", peso: 0.5, controla: true, estMin: 10, descricao: "Produto simples com código de barras, peso e controle de estoque.", atualizadoEm: t0 },

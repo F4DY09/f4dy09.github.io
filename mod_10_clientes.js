@@ -30,7 +30,7 @@
             return x.clienteId === c.id && (x.status || "concluido") === "concluido";
         });
         const vd = (fin.vendas || []).filter(function (v) {
-            return v.clienteId === c.id;
+            return v.clienteId === c.id && vendaValida(v);
         });
         const dt = ped.map(function (x) { return x.data; }).concat(vd.map(function (v) { return v.data; })).sort();
         const total = ped.reduce(function (a, x) { return a + (Number(x.total) || 0); }, 0) +
@@ -67,7 +67,7 @@
             ? (fin.pedidos || []).filter(function (x) { return x.clienteId === c.id; }).map(function (x) {
                 return { d: x.data, t: "Pedido #" + x.id + " • " + moeda(x.total) + " • " + rotuloStatus(x) };
               }).concat((fin.vendas || []).filter(function (v) { return v.clienteId === c.id; }).map(function (v) {
-                return { d: v.data, t: "Venda PDV • " + moeda(v.total) + " • " + (v.forma || "") };
+                return { d: v.data, t: "Venda PDV • " + moeda(v.total) + " • " + (v.forma || "") + (vendaValida(v) ? "" : " • ✖ cancelada") };
               })).sort(function (a, b) { return a.d < b.d ? 1 : -1; })
             : [];
 

@@ -1,6 +1,6 @@
 # aristidesbp_caixa
 
-> Documentação do projeto · versão `v2312261114` · nome anterior: ERP_ABP (o projeto no Supabase ainda usa esse nome)
+> Documentação do projeto · versão `v2312261124` · nome anterior: ERP_ABP (o projeto no Supabase ainda usa esse nome)
 
 O **aristidesbp_caixa** é um sistema de gestão para comércio em geral (lojas, lanchonetes, prestadores de serviço) que roda direto no navegador do celular, tablet ou computador. Ele funciona **sem internet**, pode ser instalado como aplicativo (PWA) e guarda os dados no próprio aparelho, protegidos por senha.
 
@@ -147,7 +147,9 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 
 | Função | Para que serve |
 |---|---|
-| `turnoAberto` | Acha o turno sem fechamento. |
+| `turnoAberto` | Acha o turno aberto neste aparelho. |
+| `vendaValida` | Diz se a venda não foi cancelada. |
+| `dataLocal` / `hojeISO` / `dataHoraFuso` | Datas no horário do aparelho. |
 | `estoqueDe` | Saldo de um produto. |
 | `movEstoque` | Registra entrada ou saída. |
 | `baixarEstoque` | Movimenta o estoque de vários itens. |
@@ -427,14 +429,14 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | Função | Para que serve |
 |---|---|
 | `hashLocal` (`c`) | Código de conferência, com cópia própria. |
-| `turnoAberto` | Acha o turno sem fechamento. |
 | `brNum` / `fmtTel` | Lê número brasileiro; formata telefone. |
 | `clienteDoPedido` (`nm`) / `clientePdv` | Acha ou cria o cliente. |
 | `resolverItem` | Confere produto, opções e preço. |
 | `validarPedido` (`g`) | Valida a mensagem do WhatsApp. |
 | `registrarPedido` | Envia o pedido para Entregas. |
 | `pdvTotal` / `pdvAchar` / `pdvBuscar` | Total e busca. |
-| `pdvAdd` / `pdvQtd` | Adiciona item e muda quantidade. |
+| `pdvAdd` / `pdvEscolher` / `pdvIncluir` / `pdvQtd` | Adiciona item, abre opções e preço combinado, muda quantidade. |
+| `pdvQtdDe` / `pdvTemEstoque` | Confere o estoque durante a venda. |
 | `pdvPeso` / `pdvPesoUI` | Calcula e mostra o peso. |
 | `pdvRender` | Atualiza a venda. |
 | `pdvFinalizar` | Registra a venda e baixa o estoque. |
@@ -456,10 +458,10 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 
 | Função | Para que serve |
 |---|---|
-| `turnoAberto` | Acha o turno sem fechamento. |
 | `somaForma` / `somaSaidas` / `somaEntregas` / `somaTotal` | Somas por pagamento, sangria, entregas em dinheiro e total. |
 | `rotuloStatus` / `xe` | Texto da situação; protege texto no XML. |
-| `abrirTurno` / `fecharTurno` | Abre e fecha o turno. |
+| `abrirTurno` / `fecharTurno` / `assumirTurno` | Abre, fecha ou assume o turno. |
+| `cancelarVenda` | Cancela a venda e devolve estoque e dinheiro. |
 | `finDados` (`dentro`) | Filtra por período. |
 | `finLinhas` (`L`, `lin`, `btn`, `mk`) | Monta as linhas da tela. |
 | `imprimirHTML` / `imprimirCupom` 🌐 / `imprimirPeriodo` (`tab`) | Impressões. |
@@ -509,7 +511,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | Função | Para que serve |
 |---|---|
 | `garantirArray` | Garante a lista de lançamentos. |
-| `hojeISO` / `somarMeses` / `fmtData` | Datas. |
+| `somarMeses` / `fmtData` | Datas. |
 | `gerarParcelas` | Cria as parcelas. |
 | `statusVisual` / `validarForm` | Situação na tela; valida o formulário. |
 | `formatoDeArquivo` / `tamanhoLegivel` | Tipo e tamanho do arquivo. |
@@ -520,7 +522,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | `caixaRascSalvarAgora` / `caixaRascDescarregar` / `caixaRascAgendar` | Gravação automática do rascunho. |
 | `caixaRascRestaurar` / `caixaDescartarRascunho` / `caixaRascMigrar` | Restaura, descarta ou cifra rascunho antigo. |
 | `caixaAtualizarStatusAnexo` | Nome do anexo pendente. |
-| `caixaSalvarNovo` / `caixaDarBaixa` / `caixaExcluir` | Cria, paga e exclui. |
+| `caixaSalvarNovo` / `caixaDarBaixa` / `caixaAnexar` / `caixaExcluir` | Cria, paga, anexa comprovante e exclui. |
 | `caixaAbrirScanner` / `caixaCopiarCodigo` | Lê e copia o código. |
 | `caixaLimparForm` | Limpa o formulário. |
 | `caixaFiltrados` / `linhaHtml` / `caixaRender` | Filtra e desenha a lista. |
@@ -532,7 +534,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 
 | Função | Para que serve |
 |---|---|
-| `hojeISO` / `somarDias` / `estadoData` / `fmtData` | Datas e situação do vencimento. |
+| `somarDias` / `estadoData` / `fmtData` | Datas e situação do vencimento. |
 | `calcularVencendo` | Contas e produtos vencendo. |
 | `produtosEstoqueBaixo` | Produtos no mínimo ou abaixo. |
 | `resumoTexto` / `painelResumoVencimentos` 🌐 | Resumo que o agente lê. |
@@ -605,8 +607,8 @@ Atualizado em 23/12/2026. Os códigos (A1, M1, D1, B1…) são os do relatório 
 
 ### Etapa 3: correções do dia a dia
 
-- [ ] Data errada após as 21h (M1, M2)
-- [ ] Caixa e PDV: turno, estoque, cancelamento e baixa (M5 a M13; M4 já corrigido)
+- [x] Data errada após as 21h (M1, M2)
+- [x] Caixa e PDV: turno, estoque, cancelamento e baixa (M4 a M13)
 - [ ] Produtos e catálogo (M14 a M19)
 - [ ] Agente, backup e segurança (M3, M20 a M22, M25 a M27, M29)
 - [ ] Botões invisíveis (M24)
