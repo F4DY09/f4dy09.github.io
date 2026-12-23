@@ -1,6 +1,6 @@
 # aristidesbp_caixa
 
-> Documentação do projeto · versão `v2312261124` · nome anterior: ERP_ABP (o projeto no Supabase ainda usa esse nome)
+> Documentação do projeto · versão `v2312261129` · nome anterior: ERP_ABP (o projeto no Supabase ainda usa esse nome)
 
 O **aristidesbp_caixa** é um sistema de gestão para comércio em geral (lojas, lanchonetes, prestadores de serviço) que roda direto no navegador do celular, tablet ou computador. Ele funciona **sem internet**, pode ser instalado como aplicativo (PWA) e guarda os dados no próprio aparelho, protegidos por senha.
 
@@ -147,6 +147,7 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 
 | Função | Para que serve |
 |---|---|
+| `hashPedido` | Código de conferência do pedido. |
 | `turnoAberto` | Acha o turno aberto neste aparelho. |
 | `vendaValida` | Diz se a venda não foi cancelada. |
 | `dataLocal` / `hojeISO` / `dataHoraFuso` | Datas no horário do aparelho. |
@@ -405,8 +406,6 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 
 | Função | Para que serve |
 |---|---|
-| `hashPedido` 🌐 (`c`) | Código de conferência do pedido (cyrb53). |
-| `lerCodigo` (`fim`, `erro`, `laco`, `go`) | Leitor de código para o catálogo gerado. |
 | `carregarZXing` | Carrega o leitor alternativo. |
 | `garantirModalScan` / `mostrarScan` / `fecharScanner` / `scanOk` | Janela da câmera e resultado. |
 | `abrirScanner` 🌐 | Lê código de barras/QR. |
@@ -420,15 +419,12 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | `agruparVariacoes` (`norm`) | Junta tamanhos em um item. |
 | `importarXMLNota` (`tx`) | Lê XML de NF-e. |
 | `nfRender` (`cel`) / `nfAplicarMargem` / `nfSalvar` (`v`) | Mostra, aplica margem e grava a nota. |
-| `dadosPublicos` | Separa o que pode ir ao catálogo. |
-| `exportarHTMLCompleto` 🌐 | Gera o catálogo simples (o atalho global é trocado pelo `mod_11`). |
 | `ERP_MODULOS.catalogo.desenhar` | Desenha a tela. |
 
 ### 5.7 `mod_07_pdv.js`
 
 | Função | Para que serve |
 |---|---|
-| `hashLocal` (`c`) | Código de conferência, com cópia própria. |
 | `brNum` / `fmtTel` | Lê número brasileiro; formata telefone. |
 | `clienteDoPedido` (`nm`) / `clientePdv` | Acha ou cria o cliente. |
 | `resolverItem` | Confere produto, opções e preço. |
@@ -486,8 +482,8 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | Função | Para que serve |
 |---|---|
 | `criarConsoleMobile` (`montar`, `espelhar`) | Log na tela do catálogo (teste). |
-| `hashPedido` (`c`) / `lerCodigo` (`fim`, `erro`, `laco`, `go`) | Cópias incluídas no catálogo. |
-| `iniciarWidgetIA` (`hdr`, `sessao`, `bolha`, `enviar`) | Chat de IA do catálogo. |
+| `lerCodigo` (`fim`, `erro`, `laco`, `go`) | Leitor de código incluído no catálogo. |
+| `iniciarWidgetIA` (`hdr`, `sessao`, `bolha`, `enviar`, `msgPedido`, `msgSolicitacao`, `botaoWhats`) | Chat de IA do catálogo. |
 | `lerFotoPosicao` / `lerFormOpcoes` | Lê posição da foto e opções. |
 | `salvarPreferencias` | Salva a personalização. |
 | `atualizarPreviaCard` | Prévia do cartão. |
@@ -495,14 +491,14 @@ Funções com nome, por arquivo. Funções anônimas (cliques e callbacks) não 
 | `gerarCatalogoPersonalizado` 🌐 (como `exportarHTMLCompleto`) | Gera e baixa o catálogo. |
 | `ERP_MODULOS.gerador.desenhar` | Desenha a tela. |
 
-**Funções dentro do catálogo gerado** (por `mod_06` e `mod_11`)
+**Funções dentro do catálogo gerado** (por `mod_11`)
 
 | Função | Para que serve |
 |---|---|
 | `$`, `R`, `h`, `prod`, `lab` | Elemento, moeda, criar elemento, produto, nome. |
 | `toast` | Aviso rápido. |
 | `cuPreco`, `cuNome`, `cuSpec` | Preço, nome e código do item personalizado. |
-| `total`, `count`, `upd`, `lista` | Total, quantidade, botão e sacola. |
+| `total`, `count`, `upd`, `lista`, `linhaS` | Total, quantidade, botão e sacola. |
 | `chips`, `grid` | Categorias e produtos. |
 | `czSel`, `czUp`, `abrirCustom` | Tela de personalização. |
 
@@ -609,9 +605,9 @@ Atualizado em 23/12/2026. Os códigos (A1, M1, D1, B1…) são os do relatório 
 
 - [x] Data errada após as 21h (M1, M2)
 - [x] Caixa e PDV: turno, estoque, cancelamento e baixa (M4 a M13)
-- [ ] Produtos e catálogo (M14 a M19)
+- [x] Produtos e catálogo (M14 a M19)
 - [ ] Agente, backup e segurança (M3, M20 a M22, M25 a M27, M29)
-- [ ] Botões invisíveis (M24)
+- [x] Botões invisíveis (M24)
 - [ ] Ajustes menores (B2 a B12)
 
 ### Etapa 4: banco online e vários usuários

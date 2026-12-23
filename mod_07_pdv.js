@@ -15,23 +15,6 @@
     let pedidoValido = null;
 
     /* Checksum cyrb53 local (garante funcionamento mesmo sem mod_produtos.js) */
-    function hashLocal(str, salt) {
-        if (typeof window.hashPedido === "function") return window.hashPedido(str, salt);
-        function c(s, seed) {
-            let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
-            for (let i = 0; i < s.length; i++) {
-                const ch = s.charCodeAt(i);
-                h1 = Math.imul(h1 ^ ch, 2654435761);
-                h2 = Math.imul(h2 ^ ch, 1597334677);
-            }
-            h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-            h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-            return 4294967296 * (2097151 & h2) + (h1 >>> 0);
-        }
-        const t = salt + "|" + str;
-        return (c(t, 1).toString(36) + c(t, 7).toString(36)).toUpperCase().slice(0, 14);
-    }
-
     function brNum(x) {
         return parseFloat(String(x || "0").replace(/\./g, "").replace(",", ".")) || 0;
     }
@@ -125,7 +108,7 @@
         }
         const ver = m[1], cod = m[2], itensTxt = m[3], erros = [], avisos = [], itens = [];
         let cent = 0;
-        if (hashLocal(ia ? cod + "|" + itensTxt : ver + "|" + cod + "|" + itensTxt, "") !== m[4]) {
+        if (hashPedido(ia ? cod + "|" + itensTxt : ver + "|" + cod + "|" + itensTxt, "") !== m[4]) {
             erros.push("checksum não confere (texto alterado ou copiado errado)");
         }
         if (!ia && ver !== catalogoAtual.config.versaoCatalogo) {

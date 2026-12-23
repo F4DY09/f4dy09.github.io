@@ -207,7 +207,11 @@
             if (x.estorno) o.estorno = true;
             return o;
         },
-        movs: function (x) { return { id: L_ID(x.id), dev: L_TXT(x.dev, 40), prod: L_ID(x.prod), qtd: L_NUM(x.qtd), motivo: L_TXT(x.motivo), data: L_ISO(x.data) }; }
+        movs: function (x) {
+            const o = { id: L_ID(x.id), dev: L_TXT(x.dev, 40), prod: L_ID(x.prod), qtd: L_NUM(x.qtd), motivo: L_TXT(x.motivo), data: L_ISO(x.data) };
+            if (x.nf) o.nf = L_TXT(x.nf, 60);
+            return o;
+        }
     };
 
     function limparFin(rf, recusados) {
@@ -1936,7 +1940,7 @@
         baixarTpl: function (a, b) { return baixarTpl(a, b); },
         copiarTexto: function (a) { return copiarTexto(a); },
         exportarHTMLCompleto: function () {
-            if (typeof window.exportarHTMLCompleto === "function") return window.exportarHTMLCompleto();
+            if (typeof window.exportarHTMLCompleto === "function") return window.exportarHTMLCompleto(false, true); /* aqui o catálogo é sempre com o chat */
             mostrarAlerta("O módulo Gerador de catálogo ainda não está carregado.", "erro");
         }
     };

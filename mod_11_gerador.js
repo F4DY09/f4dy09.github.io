@@ -36,21 +36,7 @@
         window.addEventListener("error", function (e) { console.error("Erro:", e.message); });
     }
 
-    function hashPedido(str, salt) {
-        function c(s, seed) {
-            var h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
-            for (var i = 0; i < s.length; i++) {
-                var ch = s.charCodeAt(i);
-                h1 = Math.imul(h1 ^ ch, 2654435761);
-                h2 = Math.imul(h2 ^ ch, 1597334677);
-            }
-            h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-            h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-            return 4294967296 * (2097151 & h2) + (h1 >>> 0);
-        }
-        var t = salt + "|" + str;
-        return (c(t, 1).toString(36) + c(t, 7).toString(36)).toUpperCase().slice(0, 14);
-    }
+    /* hashPedido vem do núcleo (index.html); aqui só o texto dela é copiado para dentro do catálogo */
 
     function lerCodigo(cb) {
         var ov = document.createElement("div"), v = document.createElement("video"), msg = document.createElement("p"), x = document.createElement("button"), stream = null, aberto = true, rd = null;
@@ -96,12 +82,33 @@
         var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
         var btn = document.createElement("button"); btn.id = "eia-btn"; btn.setAttribute("aria-label", "Assistente"); btn.textContent = "💬";
         var win = document.createElement("div"); win.id = "eia-win";
-        win.innerHTML = '<div id="eia-h"><b>🤖 Assistente</b><button id="eia-x" aria-label="Fechar">✕</button></div><div id="eia-m"></div><div id="eia-i"><input id="eia-in" maxlength="300" placeholder="Pergunte sobre os produtos..."><button id="eia-s">➤</button></div>';
+        win.innerHTML = '<div id="eia-h"><b>🤖 Assistente</b><button id="eia-x" aria-label="Fechar">✕</button></div><div id="eia-m"></div><div id="eia-i"><input id="eia-in" maxlength="400" placeholder="Pergunte sobre produtos, serviços ou horários..."><button id="eia-s">➤</button></div>';
         document.body.appendChild(btn); document.body.appendChild(win);
         function bolha(t, c) { var d = document.createElement("div"); d.className = "eia-b " + c; d.textContent = t; document.getElementById("eia-m").appendChild(d); d.parentNode.scrollTop = 1e9; return d; }
         var hist = [], busy = false, last = 0, ses = sessao();
         btn.onclick = function () { win.classList.add("on"); if (!hist.length) bolha("Olá! Posso ajudar a escolher produtos e fechar seu pedido. O que você procura? 😊", "a"); };
         document.getElementById("eia-x").onclick = function () { win.classList.remove("on"); };
+        function msgPedido(ped) {
+            var it = (ped.itens || []).map(function (i) { return i.id + "x" + i.qtd; }).join(";");
+            var nomes = (ped.itens || []).filter(function (i) { return i.nome; }).map(function (i) { return "• " + i.qtd + "x " + i.nome; }).join("\n");
+            return "*🛒 PEDIDO (IA) - " + (CFG.nomeLoja || "LOJA").toUpperCase() + "*\n*CÓDIGO:* #" + ped.id +
+                (ped.cliente ? "\n*👤 Cliente:* " + ped.cliente : "") + (ped.endereco ? "\n*📍 Entrega:* " + ped.endereco : "") +
+                (nomes ? "\n\n*🧾 Itens:*\n" + nomes : "") +
+                "\n\n*Total: R$ " + Number(ped.total).toFixed(2).replace(".", ",") + "*\n\n🔐 *PED-IA:* " + ped.id + "|" + it + "|" + hashPedido(ped.id + "|" + it, "");
+        }
+        function msgSolicitacao(sol) {
+            return "*📋 SOLICITAÇÃO (IA) - " + (CFG.nomeLoja || "LOJA").toUpperCase() + "*" +
+                (sol.assunto ? "\n*Assunto:* " + sol.assunto : "") + (sol.cliente ? "\n*Cliente:* " + sol.cliente : "") +
+                (sol.endereco ? "\n*Local/Endereço:* " + sol.endereco : "") + (sol.horario ? "\n*Horário desejado:* " + sol.horario : "") +
+                (sol.resumo ? "\n\n*Detalhes:*\n" + sol.resumo : "");
+        }
+        function botaoWhats(rotulo, msg) {
+            var num = String(CFG.whatsapp || "").replace(/\D/g, ""), a = document.createElement("button"), m = document.getElementById("eia-m");
+            a.textContent = rotulo;
+            a.style.cssText = "margin-top:4px;align-self:flex-start;background:#25d366;color:#fff;border:0;border-radius:10px;padding:9px 12px;font-weight:700;font-size:13px;cursor:pointer";
+            a.onclick = function () { if (!num) return alert("WhatsApp da loja não configurado."); window.open("https://wa.me/" + num + "?text=" + encodeURIComponent(msg), "_blank", "noopener,noreferrer"); };
+            m.appendChild(a); m.scrollTop = 1e9;
+        }
         function enviar() {
             var inp = document.getElementById("eia-in"), t = inp.value.trim();
             if (!t || busy || Date.now() - last < 1200) return;
@@ -110,20 +117,10 @@
             fetch(CFG.iaEndpoint, { method: "POST", headers: hdr({ "Content-Type": "application/json" }), body: JSON.stringify({ sessao: ses, mensagens: hist.slice(-12) }) })
                 .then(function (r) { return r.json(); })
                 .then(function (d) {
-                    var tx = String(d.texto || "Não consegui responder agora.").slice(0, 800);
+                    var tx = String(d.texto || "Não consegui responder agora.").slice(0, 1500);
                     w.textContent = tx; hist.push({ role: "assistant", content: tx });
-                    if (d.pedido_fechado) {
-                        var ped = d.pedido_fechado;
-                        var it = (ped.itens || []).map(function (i) { return i.id + "x" + i.qtd; }).join(";");
-                        var h = hashPedido(ped.id + "|" + it, "");
-                        var msg = "*🛒 PEDIDO (IA) - " + (CFG.nomeLoja || "LOJA").toUpperCase() + "*\n*CÓDIGO:* #" + ped.id + "\n*Total: R$ " + Number(ped.total).toFixed(2).replace(".", ",") + "*\n\n🔐 *PED-IA:* " + ped.id + "|" + it + "|" + h;
-                        var num = String(CFG.whatsapp || "").replace(/\D/g, "");
-                        var a = document.createElement("button");
-                        a.textContent = "✅ Confirmar e enviar no WhatsApp";
-                        a.style.cssText = "margin-top:4px;align-self:flex-start;background:#25d366;color:#fff;border:0;border-radius:10px;padding:9px 12px;font-weight:700;font-size:13px;cursor:pointer";
-                        a.onclick = function () { if (!num) return alert("WhatsApp da loja não configurado."); window.open("https://wa.me/" + num + "?text=" + encodeURIComponent(msg), "_blank", "noopener,noreferrer"); };
-                        document.getElementById("eia-m").appendChild(a);
-                    }
+                    if (d.pedido_fechado) botaoWhats("✅ Confirmar e enviar pedido no WhatsApp", msgPedido(d.pedido_fechado));
+                    if (d.encaminhar_whatsapp) botaoWhats("💬 Enviar solicitação no WhatsApp da loja", msgSolicitacao(d.encaminhar_whatsapp));
                 })
                 .catch(function () { w.textContent = "Assistente indisponível agora. Fale com a gente pelo WhatsApp 😊"; })
                 .then(function () { busy = false; });
@@ -238,11 +235,16 @@
         };
     }
 
-    async function gerarCatalogoPersonalizado(modoForcado) {
+    async function gerarCatalogoPersonalizado(modoForcado, comChat) {
         if (gid("ger-modo")) {
             if (!(await salvarPreferencias(true))) return;
         }
         const op = lerFormOpcoes();
+        if (comChat === true) {
+            op.catIncluirIA = true;
+            const c = catalogoAtual.config;
+            if (!c.sbUrl || !c.sbAnon || !ehHttps(c.sbUrl) || !chavePublicaSegura(c.sbAnon)) return mostrarAlerta("Para gerar com o chat, preencha antes a URL e a chave pública do Supabase.", "erro");
+        }
         const modoServicos = typeof modoForcado === "boolean" ? modoForcado : op.modoServicos;
         const listaAlvo = catalogoAtual.produtos.filter(function (p) { return modoServicos ? p.servico : !p.servico; });
 
@@ -318,7 +320,8 @@
             'function grid(){var g=$("grid");g.innerHTML="";var l=P.filter(function(p){return (cat==="Todas"||p.categoria===cat)&&(!busca||(p.nome+" "+(p.descricao||"")+" "+(p.codigo||"")).toLowerCase().indexOf(busca)>=0)});if(!l.length)g.appendChild(h("p","","Nenhum item encontrado."));l.forEach(function(p){var c=h("article","card pos-"+POS+(p.esgotado?" off":"")),q=1,cu=(p.opcoes&&p.opcoes.length)||p.permiteObs,hd=h("div","ch"),ph=p.imagem?h("img","ph"):h("div","ph","🛍️");if(p.imagem){ph.src=p.imagem;ph.alt=p.nome}var inf=h("div","inf");inf.appendChild(h("h3","",p.nome));if(p.descricao)inf.appendChild(h("p","",p.descricao));inf.appendChild(h("span","pr",(p.orcamento?"Sob orçamento":R(p.preco))+(p.tamanho?" • "+p.tamanho:"")));hd.appendChild(ph);hd.appendChild(inf);c.appendChild(hd);var cb=h("div","cb"),cd=h("div","cd"),ac=h("div","act"),ad=h("button","btn",p.esgotado?"Esgotado":cu?"Personalizar":"Adicionar");ad.disabled=!!p.esgotado;ad.onclick=function(){if(cu)abrirCustom(p);else{cart[p.id]=Math.min(99,(cart[p.id]||0)+q);upd();toast("✅ Adicionado")}};ac.appendChild(ad);cd.appendChild(ac);cb.appendChild(cd);c.appendChild(cb);hd.onclick=function(){c.classList.toggle("open")};g.appendChild(c)})}',
             '$("q").oninput=function(){busca=this.value.trim().toLowerCase();grid()};$("qcam").onclick=function(){lerCodigo(function(cod){$("q").value=cod;busca=cod.toLowerCase();cat="Todas";chips();grid()})};',
             'function upd(){var n=count();$("fab").classList.toggle("on",n>0);$("fq").textContent=n+(n===1?" item":" itens");$("ft").textContent=R(total());if($("sheet").classList.contains("on"))lista()}',
-            'function lista(){var l=$("cl");l.innerHTML="";Object.keys(cart).forEach(function(k){var p=prod(k),r=h("div","li");r.appendChild(h("span","",cart[k]+"x "+lab(p)));r.appendChild(h("b","",R(p.preco*cart[k])));l.appendChild(r)});custom.forEach(function(z){var r=h("div","li");r.appendChild(h("span","",z.q+"x "+cuNome(z)));r.appendChild(h("b","",R(cuPreco(z)*z.q)));l.appendChild(r)});$("ct").textContent=R(total());var mp=$("mp");mp.innerHTML="";if(C.mpAtivo&&C.mpLink&&/^https:\\/\\//i.test(C.mpLink)){var a=h("a","btn","💳 Pagar com Mercado Pago");a.href=C.mpLink;a.target="_blank";a.rel="noopener noreferrer";a.style.cssText="display:block;text-align:center;background:#009ee3";mp.appendChild(a)}}',
+            'function linhaS(nome,valor,q,muda){var r=h("div","li"),a=h("div"),b=h("div","qty"),m=h("button","",q>1?"−":"🗑️"),p=h("button","","+");a.style.cssText="flex:1;min-width:0";a.appendChild(h("div","",nome));a.appendChild(h("b","",R(valor)));m.setAttribute("aria-label",q>1?"Diminuir":"Remover");p.setAttribute("aria-label","Aumentar");m.onclick=function(){muda(q-1)};p.onclick=function(){muda(Math.min(99,q+1))};b.appendChild(m);b.appendChild(h("b","",String(q)));b.appendChild(p);r.appendChild(a);r.appendChild(b);return r}',
+            'function lista(){var l=$("cl");l.innerHTML="";Object.keys(cart).forEach(function(k){var p=prod(k);l.appendChild(linhaS(lab(p),p.preco*cart[k],cart[k],function(q){if(q>0)cart[k]=q;else delete cart[k];upd()}))});custom.forEach(function(z){l.appendChild(linhaS(cuNome(z)+(z.obs?" — 📝 "+z.obs:""),cuPreco(z)*z.q,z.q,function(q){if(q>0)z.q=q;else custom.splice(custom.indexOf(z),1);upd()}))});if(!count())l.appendChild(h("p","","Sua sacola está vazia."));$("ct").textContent=R(total());var mp=$("mp");mp.innerHTML="";if(C.mpAtivo&&C.mpLink&&/^https:\\/\\//i.test(C.mpLink)){var a=h("a","btn","💳 Pagar com Mercado Pago");a.href=C.mpLink;a.target="_blank";a.rel="noopener noreferrer";a.style.cssText="display:block;text-align:center;background:#009ee3";mp.appendChild(a)}}',
             '$("fab").onclick=function(){lista();$("sheet").classList.add("on")};$("sx").onclick=function(){$("sheet").classList.remove("on")};',
             'var CZ=null;function czSel(){var a=[];Object.keys(CZ.sel).forEach(function(g){CZ.sel[g].slice().sort(function(x,y){return x-y}).forEach(function(i){a.push([+g,i])})});return a}function czUp(){var p=CZ.p,faltam=(p.opcoes||[]).filter(function(o,g){return o.obrig&&!CZ.sel[g].length});$("cz-tot").textContent=R(cuPreco({a:p.id,s:czSel()})*CZ.q);$("cz-q").textContent=CZ.q;$("cz-add").disabled=faltam.length>0;$("cz-av").textContent=faltam.length?"Escolha: "+faltam.map(function(o){return o.nome}).join(", "):""}function abrirCustom(p){CZ={p:p,sel:{},q:1};$("cz-t").textContent=p.nome;var b=$("cz-g");b.innerHTML="";(p.opcoes||[]).forEach(function(o,g){CZ.sel[g]=[];var w=h("div","og");w.appendChild(h("b","",o.nome+(o.obrig?" *":"")));o.itens.forEach(function(it,i){var l=h("label","op"),inp=document.createElement("input");inp.type=o.multi?"checkbox":"radio";inp.name="g"+g;inp.onchange=function(){var s=CZ.sel[g];if(o.multi){if(inp.checked){if(s.length>=o.max){inp.checked=false;return}s.push(i)}else CZ.sel[g]=s.filter(function(x){return x!==i})}else CZ.sel[g]=[i];czUp()};l.appendChild(inp);l.appendChild(h("span","",it.nome));l.appendChild(h("span","pr",it.preco?"+ "+R(it.preco):""));w.appendChild(l)});b.appendChild(w)});$("cz-obsw").hidden=!p.permiteObs;$("cz-obs").value="";czUp();$("cz").classList.add("on")}',
             '$("cz-mn").onclick=function(){CZ.q=Math.max(1,CZ.q-1);czUp()};$("cz-pl").onclick=function(){CZ.q=Math.min(99,CZ.q+1);czUp()};$("czx").onclick=function(){$("cz").classList.remove("on")};$("cz-add").onclick=function(){custom.push({a:CZ.p.id,s:czSel(),q:CZ.q,obs:$("cz-obs").value.trim().slice(0,120)});upd();$("cz").classList.remove("on");toast("✅ Adicionado")};',
